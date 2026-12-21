@@ -58,7 +58,7 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 
 ### Control panel
 
-The **Slime Party Controls** window is a resizable Win95-style panel with four main tabs, plus a top bar for the background color/preset and the Name tags toggle.
+The **Slime Party Controls (detached)** window is a resizable Win95-style panel with four main tabs, plus a top bar for the background color/preset and the Name tags toggle.
 
 - **Global:** Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
 - **Characters:** character list on the left with its own scrollbar; the list's height adapts to the control window, and a square live preview sits under the list showing the selected character with all current appearance options (body/sprite, hat, accessory, attachment points, and scales). The selected character's options are on the right, split into sub-tabs:
@@ -73,7 +73,7 @@ The panel has a Hide (F1) button and can also be hidden with F1 from the stage.
 
 ### Conductor
 
-The **Slime Party Conductor** window is a separate resizable window for firing stage events:
+The **Slime Party Conductor (detached)** window is a separate resizable window for firing stage events:
 
 - **Jump all:** adds an upward impulse to every character's current vertical velocity. It also affects characters already in the air, and stacks if pressed repeatedly.
 - **Test announcement:** fires the test announcement message at the top of the stage.
@@ -86,7 +86,7 @@ The **Slime Party Conductor** window is a separate resizable window for firing s
 
 ### Context menu and About
 
-Right-clicking empty stage background opens a context menu with **Open control panel**, **Open conductor**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
+Right-clicking empty stage background opens a context menu with **Open control panel (detached)**, **Open conductor (detached)**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
 
 The About splash is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.4 • 2026 custom.fish**. Below the blue panel, before the OK button, are the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
 

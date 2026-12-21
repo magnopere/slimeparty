@@ -262,7 +262,7 @@ func _stage_width() -> float:
 
 func _create_control_window() -> void:
 	control_window = Window.new()
-	control_window.title = "Slime Party Controls"
+	control_window.title = "Slime Party Controls (detached)"
 	control_window.size = Vector2i(1100, 690)
 	control_window.borderless = true
 	control_window.unresizable = true
@@ -276,7 +276,7 @@ func _create_control_window() -> void:
 
 func _create_conductor_window() -> void:
 	conductor_window = Window.new()
-	conductor_window.title = "Slime Party Conductor"
+	conductor_window.title = "Slime Party Conductor (detached)"
 	conductor_window.size = Vector2i(480, 300)
 	conductor_window.borderless = true
 	conductor_window.unresizable = true
@@ -1400,8 +1400,8 @@ func _open_context_menu(pos: Vector2) -> void:
 			_menu_box.add_child(_menu_item("Delete box", _on_menu_delete_box))
 			_menu_box.add_child(_menu_item("Box settings...", _on_menu_box_settings))
 		_:
-			_menu_box.add_child(_menu_item("Open control panel", _on_menu_open_controls))
-			_menu_box.add_child(_menu_item("Open conductor", _on_menu_open_conductor))
+			_menu_box.add_child(_menu_item("Open control panel (detached)", _on_menu_open_controls))
+			_menu_box.add_child(_menu_item("Open conductor (detached)", _on_menu_open_conductor))
 			_menu_box.add_child(_menu_item("Spawn slime", _on_menu_spawn_slime))
 			_menu_box.add_child(_menu_item("Spawn ball", _on_menu_spawn_ball))
 			_menu_box.add_child(_menu_item("Spawn box", _on_menu_spawn_box))

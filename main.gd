@@ -1,0 +1,2972 @@
+extends Node2D
+
+const CONFIG_PATH := "user://screentoy_config.json"
+const ControlPanelScript = preload("res://control_panel.gd")
+const ConductorPanelScript = preload("res://conductor_panel.gd")
+const Win95Theme = preload("res://win95_theme.gd")
+const TitleBarScript = preload("res://win95_titlebar.gd")
+const ResizeGripScript = preload("res://resize_grip.gd")
+const AttachmentSelectorScript = preload("res://attachment_selector.gd")
+const AboutLogoScript = preload("res://about_logo.gd")
+
+const KEY_PRESETS: Array[Color] = [
+	Color(0.0, 1.0, 0.0),   # green
+	Color(0.0, 0.0, 1.0),   # blue
+	Color(1.0, 0.0, 1.0),   # magenta
+	Color(0.0, 0.0, 0.0),   # black
+]
+const NAME_POOL: Array[String] = [
+	"Rin", "Mika", "Juno", "Tess", "Oli", "Wren", "Pip", "Ash",
+	"Nico", "Bea", "Sol", "Kit", "Moss", "Rue", "Ivy", "Fen",
+]
+const SLIME_BODY_COLORS: Array[Color] = [
+	Color("5bc0eb"), Color("7a8cff"), Color("b07cff"), Color("ff8fab"),
+	Color("ffd166"), Color("f4a261"), Color("ff9770"), Color("64dfdf"),
+	Color("a0e7e5"), Color("e0aaff"), Color("9be7ff"), Color("ffb3c6"),
+]
+
+# 16x12 pixel slime. Legend: B body, D shade, H highlight, E eye, W eye shine,
+# P blush, M mouth. '.' is transparent.
+const SLIME_ROWS: Array[String] = [
+	".......BB.......",
+	".....BBBBBB.....",
+	"....BBHBBBBB....",
+	"...BBHHBBBBBB...",
+	"..BBBHBBBBBBBB..",
+	"..BBWEBBBBWEBB..",
+	".BBBEEBBBBEEBBB.",
+	".BBBEEBBBBEEBBB.",
+	"BBPPBBBMMBBBPPBB",
+	"BBBBBBBBBBBBBBBB",
+	".BBBBBBBBBBBBBB.",
+	"..DDDDDDDDDDDD..",
+]
+const SLIME_W := 16
+const SLIME_H := 12
+const SLIME_PIXEL := 6.0
+const GRAVITY := 1000.0
+const SQUASH_TIME := 0.14
+const HEAD_BOP_MIN_VY := 480.0
+const HEAD_BOP_EXTRA_VY := 30.0
+const BALL_POP_MIN_VY := 260.0
+const BALL_POP_MAX_VY := 360.0
+const BALL_RADIUS := 16.0
+const BOX_WIDTH := 180.0
+const BOX_HEIGHT := 60.0
+const DRAG_FOLLOW := 14.0
+const DRAG_RESPONSE := 22.0
+const DRAG_MAX_SPEED := 1400.0
+const DRAG_RELEASE_MAX := 900.0
+const OUCH_TIME := 0.35
+const HAPPY_TIME := 0.55
+const IDLE_CHANCE := 0.28
+const IDLE_TIME_MIN := 1.0
+const IDLE_TIME_MAX := 1.6
+const IDLE_SMILE_CHANCE := 0.55
+const SPEECH_ROLL_MIN := 8.0
+const SPEECH_ROLL_MAX := 20.0
+const SPEECH_CHANCE := 0.05
+const SLIME_CEILING_BOUNCE := 0.55
+const JUMP_ALL_IMPULSE := 430.0
+const SPEECH_CLICK_CHANCE := 0.10
+const SPEECH_FONT_NAMES: Array[String] = ["Sporty", "ChiKareGo", "Symphony"]
+const SPEECH_FONT_PATHS: Array[String] = [
+	"res://fonts/Born2bSportyV2Modified.ttf",
+	"res://fonts/ChiKareGo.ttf",
+	"res://fonts/SymphonyoftheNightfont.ttf",
+]
+const HAT_OPTIONS: Array[String] = ["", "santa", "crown", "gibus"]
+const HAT_LABELS: Array[String] = ["None", "Santa hat", "Golden crown", "Ghastly Gibus"]
+const ACCESSORY_OPTIONS: Array[String] = ["", "sunglasses"]
+const ACCESSORY_LABELS: Array[String] = ["None", "Sunglasses"]
+const SANTA_ROWS: Array[String] = [
+	"............WW..",
+	".........DRRWW..",
+	"........DRRR....",
+	".......DRRRR....",
+	"......DRRRRR....",
+	".....DRRRRRR....",
+	"....DRRRRRRR....",
+	"....WWWWWWWW....",
+]
+const CROWN_ROWS: Array[String] = [
+	"...G...GG...G...",
+	"...G...GG...G...",
+	"...GGGGGGGGGG...",
+	"...GGJGGGGJGG...",
+	"...GGGGGGGGGG...",
+	"...DDDDDDDDDD...",
+]
+const GIBUS_ROWS: Array[String] = [
+	"...HHHHHHHH.....",
+	"..HHHHHHHHHH....",
+	"...DDDDDDDD.....",
+	"....DDBBBBDD....",
+	"....KKKKKKKK....",
+	"....KKDKKKKK....",
+	"....KKKKKKKK....",
+	"....KKKKKKKK....",
+	"....BBBBBBBB....",
+	"..HHHHHHHHHHHH..",
+	"..DDDDDDDDDDDD..",
+]
+const SUNGLASSES_ROWS: Array[String] = [
+	".KKKKKKKKKKKKKK.",
+	".KSKKKK..KSKKKK.",
+	".KKKKKK..KKKKKK.",
+	"..KKKK....KKKK..",
+]
+const PARTY_LIGHT_COLORS: Array[Color] = [
+	Color("ff4fd8"), Color("42e8ff"), Color("ffe14d"), Color("ff8a3d"), Color("a66bff"),
+]
+const PARTY_CONFETTI_COLORS: Array[Color] = [
+	Color("ff4fd8"), Color("42e8ff"), Color("ffe14d"), Color("ff8a3d"),
+	Color("a66bff"), Color("ff5d73"), Color("ffffff"), Color("7dff8a"),
+]
+const PARTY_CONFETTI_MAX := 160
+const PARTY_CONFETTI_RATE := 28.0
+const BALL_COLORS: Array[Color] = [
+	Color("ff6b6b"), Color("ffd166"), Color("4dabf7"), Color("b197fc"), Color("ff922b"),
+]
+
+var rng := RandomNumberGenerator.new()
+var key_color := Color(0.0, 1.0, 0.0)
+var show_tags := true
+var characters: Array[Dictionary] = []
+var balls: Array[Dictionary] = []
+var boxes: Array[Dictionary] = []
+var tag_font: Font
+var tag_font_index := 0
+var tag_scale := 1.0
+var ouch_threshold := 350.0
+var control_window: Window
+var conductor_window: Window
+var conductor_panel
+var about_dialog: PanelContainer
+var party_mode_active := false
+var party_time := 0.0
+var party_confetti: Array[Dictionary] = []
+var party_confetti_acc := 0.0
+var _stage_grip: Control
+var control_panel
+var drag_index := -1
+var drag_ball_index := -1
+var drag_box_index := -1
+var drag_offset := Vector2.ZERO
+var _textures: Dictionary = {}
+var _slime_textures: Dictionary = {}
+var _hat_textures: Dictionary = {}
+var _accessory_textures: Dictionary = {}
+var overlay_events: Array[Dictionary] = []
+var announce_queue: Array[Dictionary] = []
+var speech_lines: Array[String] = []
+var speech_font: FontFile
+var speech_font_index := 0
+var speech_bubble_scale := 1.0
+var speech_duration := 3.0
+var menu_layer: CanvasLayer
+var context_menu: PanelContainer
+var _menu_box: VBoxContainer
+var _menu_pos := Vector2.ZERO
+var _menu_kind := ""
+var _menu_index := -1
+var exit_hover := false
+var ball_dialog: PanelContainer
+var _dialog_ball_index := -1
+var _dialog_loading := false
+var _dialog_scale_slider: HSlider
+var _dialog_scale_label: Label
+var _dialog_gravity_slider: HSlider
+var _dialog_gravity_label: Label
+var _dialog_bounce_slider: HSlider
+var _dialog_bounce_label: Label
+var _dialog_friction_slider: HSlider
+var _dialog_friction_label: Label
+var box_dialog: PanelContainer
+var _box_dialog_index := -1
+var _box_dialog_loading := false
+var _box_w_slider: HSlider
+var _box_w_label: Label
+var _box_h_slider: HSlider
+var _box_h_label: Label
+var slime_dialog: PanelContainer
+var _slime_dialog_index := -1
+var _slime_dialog_loading := false
+var _slime_dialog_suppress_sync := false
+var _slime_name_edit: LineEdit
+var _slime_speed_slider: HSlider
+var _slime_speed_label: Label
+var _slime_jump_slider: HSlider
+var _slime_jump_label: Label
+var _slime_scale_slider: HSlider
+var _slime_scale_label: Label
+var _slime_hat_option: OptionButton
+var _slime_accessory_option: OptionButton
+var _slime_attachment_selector
+var _slime_attachment_section: VBoxContainer
+var _slime_hat_scale_slider: HSlider
+var _slime_hat_scale_label: Label
+var _slime_accessory_scale_slider: HSlider
+var _slime_accessory_scale_label: Label
+var _slime_sprite_edit: LineEdit
+var _slime_sprite_blink_edit: LineEdit
+var _slime_sprite_ouch_edit: LineEdit
+var _slime_sprite_blink_check: CheckBox
+var _slime_sprite_ouch_check: CheckBox
+var _slime_sprite_browse: Button
+var _slime_sprite_clear: Button
+var _slime_sprite_blink_browse: Button
+var _slime_sprite_blink_clear: Button
+var _slime_sprite_ouch_browse: Button
+var _slime_sprite_ouch_clear: Button
+var _slime_sprite_happy_edit: LineEdit
+var _slime_sprite_happy_check: CheckBox
+var _slime_sprite_happy_browse: Button
+var _slime_sprite_happy_clear: Button
+var _slime_body_picker: ColorPickerButton
+var _slime_file_dialog: FileDialog
+var _slime_file_target := "sprite"
+
+
+func _ready() -> void:
+	rng.seed = 20261220
+	get_window().title = "ScreenToy Stage"
+	var loaded := _load_config()
+	if not loaded:
+		for i in 9:
+			characters.append(_make_character(_stage_width()))
+		save_config()
+	_apply_tag_font()
+	_apply_speech_font()
+	_create_control_window()
+	_create_conductor_window()
+	_create_context_menu()
+	_create_ball_dialog()
+	_create_box_dialog()
+	_create_slime_dialog()
+	_create_slime_file_dialog()
+	_create_about_dialog()
+	_stage_grip = ResizeGripScript.new()
+	_stage_grip.min_window_size = Vector2i(640, 360)
+	add_child(_stage_grip)
+	_stage_grip.position = Vector2(get_viewport_rect().size) - _stage_grip.size
+
+
+func _stage_width() -> float:
+	return get_viewport_rect().size.x
+
+
+func _create_control_window() -> void:
+	control_window = Window.new()
+	control_window.title = "ScreenToy Controls"
+	control_window.size = Vector2i(1100, 690)
+	control_window.borderless = true
+	control_window.unresizable = true
+	control_window.min_size = Vector2i(640, 440)
+	add_child(control_window)
+	control_panel = ControlPanelScript.new()
+	control_panel.stage = self
+	control_window.add_child(control_panel)
+	control_window.visible = not ("--no-controls" in OS.get_cmdline_user_args())
+
+
+func _create_conductor_window() -> void:
+	conductor_window = Window.new()
+	conductor_window.title = "ScreenToy Conductor"
+	conductor_window.size = Vector2i(480, 300)
+	conductor_window.borderless = true
+	conductor_window.unresizable = true
+	conductor_window.min_size = Vector2i(360, 220)
+	add_child(conductor_window)
+	conductor_panel = ConductorPanelScript.new()
+	conductor_panel.stage = self
+	conductor_window.add_child(conductor_panel)
+	conductor_window.visible = false
+
+
+# ---------------------------------------------------------------------------
+# Character data
+# ---------------------------------------------------------------------------
+
+func _new_character_dict(width: float) -> Dictionary:
+	return {
+		"name": "",
+		"speed": rng.randf_range(75.0, 135.0),
+		"jump": rng.randf_range(75.0, 135.0),
+		"scale": rng.randf_range(0.8, 1.25),
+		"body": SLIME_BODY_COLORS[rng.randi() % SLIME_BODY_COLORS.size()],
+		"sprite": "",
+		"sprite_blink": "",
+		"sprite_ouch": "",
+		"sprite_happy": "",
+		"sprite_blink_on": false,
+		"sprite_ouch_on": false,
+		"sprite_happy_on": false,
+		"hat": "",
+		"accessory": "",
+		"hat_x": 0.5,
+		"hat_y": 0.12,
+		"accessory_x": 0.5,
+		"accessory_y": 0.42,
+		"hat_scale": 1.0,
+		"accessory_scale": 1.0,
+		"x": rng.randf_range(90.0, maxf(170.0, width - 90.0)),
+		"dir": 1.0 if rng.randf() < 0.5 else -1.0,
+		"phase": rng.randf_range(0.0, TAU),
+		"y": 0.0,
+		"vy": 0.0,
+		"vx": 0.0,
+		"hop_timer": rng.randf_range(0.1, 1.2),
+		"squash": 0.0,
+		"blink_timer": rng.randf_range(1.0, 5.0),
+		"blink_left": 0.0,
+		"ouch_left": 0.0,
+		"happy_left": 0.0,
+		"idle_timer": 0.0,
+		"happy_delay": 0.0,
+		"say_timer": rng.randf_range(SPEECH_ROLL_MIN, SPEECH_ROLL_MAX),
+	}
+
+
+func _make_character(width: float) -> Dictionary:
+	var c := _new_character_dict(width)
+	var used := {}
+	for other in characters:
+		used[other["name"]] = true
+	var chosen := ""
+	for n in NAME_POOL:
+		if not used.has(n):
+			chosen = n
+			break
+	if chosen == "":
+		chosen = "Char %d" % (characters.size() + 1)
+	c["name"] = chosen
+	return c
+
+
+func add_character(at_x: float = -1.0) -> int:
+	var c := _make_character(_stage_width())
+	if at_x >= 0.0:
+		c["x"] = clampf(at_x, 50.0, maxf(60.0, _stage_width() - 50.0))
+	characters.append(c)
+	save_config()
+	queue_redraw()
+	return characters.size() - 1
+
+
+func remove_character(index: int) -> void:
+	if index >= 0 and index < characters.size():
+		if drag_index == index:
+			drag_index = -1
+			Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+		elif drag_index > index:
+			drag_index -= 1
+		characters.remove_at(index)
+		for i in range(overlay_events.size() - 1, -1, -1):
+			var ev: Dictionary = overlay_events[i]
+			if not ev.has("char_index"):
+				continue
+			var ci: int = int(ev["char_index"])
+			if ci == index:
+				overlay_events.remove_at(i)
+			elif ci > index:
+				ev["char_index"] = ci - 1
+		save_config()
+		queue_redraw()
+
+
+func set_key_color(c: Color) -> void:
+	key_color = c
+	queue_redraw()
+	save_config()
+
+
+func set_tag_scale(v: float) -> void:
+	tag_scale = clampf(v, 0.5, 2.5)
+	queue_redraw()
+	save_config()
+
+
+func set_ouch_threshold(v: float) -> void:
+	ouch_threshold = clampf(v, 50.0, 1200.0)
+	save_config()
+
+
+func set_party_mode(enabled: bool) -> void:
+	if party_mode_active == enabled:
+		return
+	party_mode_active = enabled
+	if not enabled:
+		party_confetti.clear()
+		party_confetti_acc = 0.0
+		party_time = 0.0
+	queue_redraw()
+
+
+func set_tag_font(index: int) -> void:
+	tag_font_index = clampi(index, 0, SPEECH_FONT_PATHS.size() - 1)
+	_apply_tag_font()
+	save_config()
+
+
+func set_speech_bubble_scale(v: float) -> void:
+	speech_bubble_scale = clampf(v, 0.5, 2.0)
+	save_config()
+
+
+func set_speech_duration(v: float) -> void:
+	speech_duration = clampf(v, 1.0, 10.0)
+	save_config()
+
+
+func set_speech_font(index: int) -> void:
+	speech_font_index = clampi(index, 0, SPEECH_FONT_PATHS.size() - 1)
+	_apply_speech_font()
+	save_config()
+
+
+func _make_pixel_font(path: String) -> FontFile:
+	var f := FontFile.new()
+	f.load_dynamic_font(path)
+	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	f.hinting = TextServer.HINTING_NONE
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	return f
+
+
+func _apply_tag_font() -> void:
+	if SPEECH_FONT_PATHS.is_empty():
+		return
+	var path: String = SPEECH_FONT_PATHS[clampi(tag_font_index, 0, SPEECH_FONT_PATHS.size() - 1)]
+	tag_font = _make_pixel_font(path)
+
+
+func _apply_speech_font() -> void:
+	if SPEECH_FONT_PATHS.is_empty():
+		return
+	var path: String = SPEECH_FONT_PATHS[clampi(speech_font_index, 0, SPEECH_FONT_PATHS.size() - 1)]
+	speech_font = _make_pixel_font(path)
+
+
+# ---------------------------------------------------------------------------
+# Persistence
+# ---------------------------------------------------------------------------
+
+func save_config() -> void:
+	var out := {
+		"version": 2,
+		"key_color": key_color.to_html(false),
+		"tag_scale": tag_scale,
+		"show_tags": show_tags,
+		"ouch_threshold": ouch_threshold,
+		"speech_lines": speech_lines.duplicate(),
+		"speech_bubble_scale": speech_bubble_scale,
+		"speech_duration": speech_duration,
+		"speech_font": speech_font_index,
+		"tag_font": tag_font_index,
+		"characters": [],
+	}
+	for c in characters:
+		out["characters"].append({
+			"name": str(c["name"]),
+			"speed": float(c["speed"]),
+			"jump": float(c["jump"]),
+			"scale": float(c["scale"]),
+			"body": (c["body"] as Color).to_html(false),
+			"sprite": str(c["sprite"]),
+			"sprite_blink": str(c.get("sprite_blink", "")),
+			"sprite_ouch": str(c.get("sprite_ouch", "")),
+			"sprite_blink_on": bool(c.get("sprite_blink_on", false)),
+			"sprite_ouch_on": bool(c.get("sprite_ouch_on", false)),
+			"sprite_happy": str(c.get("sprite_happy", "")),
+			"sprite_happy_on": bool(c.get("sprite_happy_on", false)),
+			"hat": str(c.get("hat", "")),
+			"accessory": str(c.get("accessory", "")),
+			"hat_x": float(c.get("hat_x", 0.5)),
+			"hat_y": float(c.get("hat_y", 0.12)),
+			"accessory_x": float(c.get("accessory_x", 0.5)),
+			"accessory_y": float(c.get("accessory_y", 0.42)),
+			"hat_scale": float(c.get("hat_scale", 1.0)),
+			"accessory_scale": float(c.get("accessory_scale", 1.0)),
+			"x": float(c["x"]),
+			"dir": float(c["dir"]),
+			"phase": float(c["phase"]),
+		})
+	var f := FileAccess.open(CONFIG_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(out, "  "))
+
+
+func _load_config() -> bool:
+	if not FileAccess.file_exists(CONFIG_PATH):
+		return false
+	var f := FileAccess.open(CONFIG_PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var width := _stage_width()
+	key_color = Color.from_string(str(parsed.get("key_color", "00ff00")), Color(0.0, 1.0, 0.0))
+	tag_scale = clampf(float(parsed.get("tag_scale", parsed.get("character_scale", 1.0))), 0.5, 2.5)
+	show_tags = bool(parsed.get("show_tags", true))
+	ouch_threshold = clampf(float(parsed.get("ouch_threshold", 350.0)), 50.0, 1200.0)
+	speech_lines.clear()
+	var lines_arr = parsed.get("speech_lines", [])
+	if typeof(lines_arr) == TYPE_ARRAY:
+		for item in lines_arr:
+			if typeof(item) == TYPE_STRING:
+				speech_lines.append(str(item))
+	speech_bubble_scale = clampf(float(parsed.get("speech_bubble_scale", 1.0)), 0.5, 2.0)
+	speech_duration = clampf(float(parsed.get("speech_duration", 3.0)), 1.0, 10.0)
+	speech_font_index = clampi(int(parsed.get("speech_font", 0)), 0, SPEECH_FONT_PATHS.size() - 1)
+	tag_font_index = clampi(int(parsed.get("tag_font", 0)), 0, SPEECH_FONT_PATHS.size() - 1)
+	characters.clear()
+	overlay_events.clear()
+	announce_queue.clear()
+	var arr = parsed.get("characters", [])
+	if typeof(arr) == TYPE_ARRAY:
+		for item in arr:
+			if typeof(item) != TYPE_DICTIONARY:
+				continue
+			var c := _new_character_dict(width)
+			c["name"] = str(item.get("name", "Char"))
+			c["speed"] = clampf(float(item.get("speed", 100.0)), 20.0, 250.0)
+			c["jump"] = clampf(float(item.get("jump", 100.0)), 20.0, 250.0)
+			c["scale"] = clampf(float(item.get("scale", 1.0)), 0.5, 2.0)
+			# body falls back to the old shirt color for older saves.
+			c["body"] = Color.from_string(str(item.get("body", item.get("shirt", ""))), c["body"])
+			c["sprite"] = str(item.get("sprite", ""))
+			c["sprite_blink"] = str(item.get("sprite_blink", ""))
+			c["sprite_ouch"] = str(item.get("sprite_ouch", ""))
+			c["sprite_blink_on"] = bool(item.get("sprite_blink_on", false))
+			c["sprite_ouch_on"] = bool(item.get("sprite_ouch_on", false))
+			c["sprite_happy"] = str(item.get("sprite_happy", ""))
+			c["sprite_happy_on"] = bool(item.get("sprite_happy_on", false))
+			c["hat"] = str(item.get("hat", ""))
+			c["accessory"] = str(item.get("accessory", ""))
+			c["hat_x"] = clampf(float(item.get("hat_x", 0.5)), 0.0, 1.0)
+			c["hat_y"] = clampf(float(item.get("hat_y", 0.12)), 0.0, 1.0)
+			c["accessory_x"] = clampf(float(item.get("accessory_x", 0.5)), 0.0, 1.0)
+			c["accessory_y"] = clampf(float(item.get("accessory_y", 0.42)), 0.0, 1.0)
+			c["hat_scale"] = clampf(float(item.get("hat_scale", 1.0)), 0.25, 3.0)
+			c["accessory_scale"] = clampf(float(item.get("accessory_scale", 1.0)), 0.25, 3.0)
+			c["x"] = clampf(float(item.get("x", c["x"])), 50.0, maxf(60.0, width - 50.0))
+			c["dir"] = -1.0 if float(item.get("dir", 1.0)) < 0.0 else 1.0
+			c["phase"] = float(item.get("phase", c["phase"]))
+			characters.append(c)
+	return true
+
+
+func _exit_tree() -> void:
+	save_config()
+
+
+# ---------------------------------------------------------------------------
+# Simulation (hopping)
+# ---------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if drag_box_index >= 0:
+		_update_box_drag_to(get_local_mouse_position())
+	var width := _stage_width()
+	var ground_y := _ground_y()
+	for i in characters.size():
+		var c: Dictionary = characters[i]
+		var half_w: float = _character_width(c) * 0.5 + 6.0
+		var left := half_w
+		var right := width - half_w
+
+		c["phase"] = float(c["phase"]) + delta * 2.2
+
+		# blink
+		c["blink_left"] = maxf(0.0, float(c["blink_left"]) - delta)
+		c["blink_timer"] = float(c["blink_timer"]) - delta
+		if float(c["blink_timer"]) <= 0.0:
+			c["blink_left"] = 0.13
+			c["blink_timer"] = rng.randf_range(2.0, 5.5)
+
+		if float(c["squash"]) > 0.0:
+			c["squash"] = maxf(0.0, float(c["squash"]) - delta)
+		c["ouch_left"] = maxf(0.0, float(c["ouch_left"]) - delta)
+		c["happy_left"] = maxf(0.0, float(c["happy_left"]) - delta)
+
+		c["say_timer"] = float(c["say_timer"]) - delta
+		if float(c["say_timer"]) <= 0.0:
+			c["say_timer"] = rng.randf_range(SPEECH_ROLL_MIN, SPEECH_ROLL_MAX)
+			if rng.randf() < SPEECH_CHANCE:
+				_say_random_line(i)
+
+		if i == drag_index:
+			_update_slime_drag(c, delta)
+			continue
+
+		var support: float = _support_height_for(c)
+		if float(c["y"]) > support + 0.001 or float(c["vy"]) > 0.0:
+			# airborne
+			var prev_y: float = float(c["y"])
+			c["vy"] = float(c["vy"]) - GRAVITY * delta
+			c["y"] = maxf(0.0, float(c["y"]) + float(c["vy"]) * delta)
+			c["x"] = float(c["x"]) + float(c["vx"]) * delta
+			if float(c["x"]) < left:
+				c["x"] = left
+				if float(c["vx"]) < 0.0:
+					c["vx"] = -float(c["vx"])
+					c["dir"] = 1.0
+			elif float(c["x"]) > right:
+				c["x"] = right
+				if float(c["vx"]) > 0.0:
+					c["vx"] = -float(c["vx"])
+					c["dir"] = -1.0
+			var ch: float = _character_height(c)
+			# upper bound of the stage
+			var max_y: float = maxf(0.0, ground_y - ch)
+			if float(c["y"]) > max_y:
+				c["y"] = max_y
+				if float(c["vy"]) > 0.0:
+					c["vy"] = -float(c["vy"]) * SLIME_CEILING_BOUNCE
+			# box sides are solid
+			var foot: float = _character_width(c) * 0.28
+			for box in boxes:
+				var box_top: float = float(box["y"]) + float(box["h"])
+				var box_bottom: float = float(box["y"])
+				var box_left: float = float(box["x"]) - float(box["w"]) * 0.5
+				var box_right: float = float(box["x"]) + float(box["w"]) * 0.5
+				# Undersides are solid too: bounce off when jumping up into a box.
+				if float(c["vy"]) > 0.0 and prev_y + ch <= box_bottom + 1.0 and float(c["y"]) + ch > box_bottom and float(c["x"]) + foot > box_left and float(c["x"]) - foot < box_right:
+					c["y"] = box_bottom - ch
+					c["vy"] = -float(c["vy"]) * SLIME_CEILING_BOUNCE
+					continue
+				if prev_y >= box_top - 0.5:
+					continue
+				if float(c["y"]) >= box_top - 0.5:
+					continue
+				if float(c["y"]) + ch <= box_bottom:
+					continue
+				if float(c["x"]) + foot > box_left and float(c["x"]) - foot < box_right:
+					if float(c["x"]) < float(box["x"]):
+						c["x"] = box_left - foot
+					else:
+						c["x"] = box_right + foot
+					c["vx"] = -float(c["vx"]) * 0.4
+					if float(c["vx"]) != 0.0:
+						c["dir"] = 1.0 if float(c["vx"]) > 0.0 else -1.0
+					break
+			var bounced := false
+			if float(c["vy"]) < 0.0:
+				bounced = _try_bounce_on_slime(c, prev_y)
+				if not bounced:
+					bounced = _try_bounce_on_ball(c, prev_y)
+			var support2: float = _support_height_for(c, prev_y)
+			if not bounced and float(c["vy"]) <= 0.0 and prev_y >= support2 - 1.0 and float(c["y"]) <= support2 and float(c["y"]) > support2 - 80.0:
+				c["y"] = support2
+				c["vy"] = 0.0
+				c["vx"] = 0.0
+				c["squash"] = SQUASH_TIME
+				c["hop_timer"] = rng.randf_range(0.15, 0.75)
+		else:
+			c["y"] = support
+			c["vy"] = 0.0
+			c["vx"] = 0.0
+			if float(c["idle_timer"]) > 0.0:
+				c["idle_timer"] = float(c["idle_timer"]) - delta
+				if float(c["happy_delay"]) > 0.0:
+					c["happy_delay"] = float(c["happy_delay"]) - delta
+					if float(c["happy_delay"]) <= 0.0:
+						c["happy_left"] = HAPPY_TIME
+				if float(c["idle_timer"]) <= 0.0:
+					c["idle_timer"] = 0.0
+					c["happy_delay"] = 0.0
+					_start_hop(c, left, right)
+			else:
+				c["hop_timer"] = float(c["hop_timer"]) - delta
+				if float(c["hop_timer"]) <= 0.0:
+					if rng.randf() < IDLE_CHANCE:
+						c["idle_timer"] = rng.randf_range(IDLE_TIME_MIN, IDLE_TIME_MAX)
+						c["hop_timer"] = 0.0
+						if rng.randf() < IDLE_SMILE_CHANCE:
+							c["happy_delay"] = rng.randf_range(0.15, 0.35)
+						else:
+							c["happy_delay"] = 0.0
+					else:
+						_start_hop(c, left, right)
+	_update_balls(delta)
+	if _stage_grip != null:
+		_stage_grip.position = Vector2(get_viewport_rect().size) - _stage_grip.size
+	_update_party_mode(delta)
+	_update_overlays(delta)
+	queue_redraw()
+
+
+func _say_random_line(index: int) -> void:
+	if index < 0 or index >= characters.size():
+		return
+	var candidates: Array[String] = []
+	for entry in speech_lines:
+		if entry.strip_edges() != "":
+			candidates.append(entry)
+	if candidates.is_empty():
+		return
+	var line: String = candidates[rng.randi() % candidates.size()]
+	speak(index, line, speech_duration, {"rise": 16.0, "font_size": 20, "bubble_scale": speech_bubble_scale})
+
+
+func _trigger_ouch(c: Dictionary, impact: float) -> void:
+	if impact >= ouch_threshold:
+		c["ouch_left"] = OUCH_TIME
+
+
+func _surface_height_at(x: float, half: float, max_height: float = INF) -> float:
+	var surface := 0.0
+	for box in boxes:
+		if x + half >= float(box["x"]) - float(box["w"]) * 0.5 and x - half <= float(box["x"]) + float(box["w"]) * 0.5:
+			var top: float = float(box["y"]) + float(box["h"])
+			if top <= max_height + 0.5 and top > surface:
+				surface = top
+	return surface
+
+
+func _support_height_for(c: Dictionary, max_height: float = -1.0) -> float:
+	var limit: float = max_height if max_height >= 0.0 else float(c["y"])
+	return _surface_height_at(float(c["x"]), _character_width(c) * 0.22, limit)
+
+
+func _box_at(pos: Vector2) -> int:
+	var ground_y := _ground_y()
+	for i in range(boxes.size() - 1, -1, -1):
+		var b: Dictionary = boxes[i]
+		var left: float = float(b["x"]) - float(b["w"]) * 0.5
+		var right: float = float(b["x"]) + float(b["w"]) * 0.5
+		var top: float = ground_y - (float(b["y"]) + float(b["h"]))
+		var bottom: float = ground_y - float(b["y"])
+		if pos.x >= left and pos.x <= right and pos.y >= top and pos.y <= bottom:
+			return i
+	return -1
+
+
+func _try_bounce_on_slime(c: Dictionary, prev_y: float) -> bool:
+	var cw: float = _character_width(c)
+	var cx: float = float(c["x"])
+	for other in characters:
+		if other == c:
+			continue
+		var ow: float = _character_width(other)
+		if cx + cw * 0.34 < float(other["x"]) - ow * 0.34:
+			continue
+		if cx - cw * 0.34 > float(other["x"]) + ow * 0.34:
+			continue
+		var other_top: float = float(other["y"]) + _character_height(other)
+		# Only count a landing from above, not a slime passing by underneath.
+		if prev_y >= other_top - 1.0 and float(c["y"]) <= other_top and float(c["y"]) > other_top - 80.0:
+			var bounce_impact: float = absf(float(c["vy"]))
+			c["y"] = other_top
+			var bounce_vy: float = maxf(absf(float(c["vy"])) * 1.1 + 150.0, HEAD_BOP_MIN_VY) + HEAD_BOP_EXTRA_VY
+			c["vy"] = minf(bounce_vy, 760.0)
+			c["squash"] = 0.0
+			other["squash"] = maxf(float(other["squash"]), 0.10)
+			_trigger_ouch(c, bounce_impact)
+			_trigger_ouch(other, bounce_impact)
+			return true
+	return false
+
+
+func _try_bounce_on_ball(c: Dictionary, prev_y: float) -> bool:
+	var cx: float = float(c["x"])
+	var sw: float = _character_width(c)
+	for ball in balls:
+		var br: float = float(ball["r"])
+		var bx: float = float(ball["x"])
+		if absf(cx - bx) > br + sw * 0.25:
+			continue
+		var ball_top: float = float(ball["y"]) + br
+		if prev_y >= ball_top - 1.0 and float(c["y"]) <= ball_top and float(c["y"]) > ball_top - 80.0:
+			var ball_impact: float = absf(float(c["vy"]))
+			c["y"] = ball_top
+			c["vy"] = rng.randf_range(BALL_POP_MIN_VY, BALL_POP_MAX_VY)
+			var dir: float = 1.0 if rng.randf() < 0.5 else -1.0
+			c["dir"] = dir
+			c["vx"] = dir * rng.randf_range(120.0, 300.0)
+			c["squash"] = 0.0
+			_trigger_ouch(c, ball_impact)
+			return true
+	return false
+
+
+func trigger_jump_all() -> void:
+	for c in characters:
+		c["vy"] = float(c["vy"]) + JUMP_ALL_IMPULSE
+
+
+func trigger_test_announcement() -> void:
+	announce("This is a test announcement.")
+
+
+func _start_hop(c: Dictionary, left: float, right: float) -> void:
+	var speed_mul: float = float(c["speed"]) / 100.0
+	var jump_mul: float = float(c["jump"]) / 100.0
+	var dir: float = float(c["dir"])
+	if rng.randf() < 0.38:
+		dir = -dir
+	if float(c["x"]) < left + 90.0:
+		dir = 1.0
+	elif float(c["x"]) > right - 90.0:
+		dir = -1.0
+	c["dir"] = dir
+	c["vx"] = dir * rng.randf_range(55.0, 125.0) * speed_mul * rng.randf_range(0.55, 1.25)
+	c["vy"] = rng.randf_range(340.0, 520.0) * sqrt(jump_mul) * rng.randf_range(0.85, 1.15)
+	c["y"] = _support_height_for(c) + 0.01
+	c["hop_timer"] = 0.0
+
+
+# ---------------------------------------------------------------------------
+# Mouse dragging
+# ---------------------------------------------------------------------------
+
+func _ground_y() -> float:
+	return get_viewport_rect().size.y - 26.0
+
+
+func _slime_at(pos: Vector2) -> int:
+	var ground_y := _ground_y()
+	var order: Array[int] = []
+	for i in characters.size():
+		order.append(i)
+	order.sort_custom(func(a, b): return float(characters[a]["scale"]) < float(characters[b]["scale"]))
+	for k in range(order.size() - 1, -1, -1):
+		var i: int = order[k]
+		var c: Dictionary = characters[i]
+		var w := _character_width(c)
+		var h := _character_height(c)
+		var bottom := ground_y - float(c["y"])
+		if pos.x >= float(c["x"]) - w * 0.5 and pos.x <= float(c["x"]) + w * 0.5 and pos.y >= bottom - h and pos.y <= bottom:
+			return i
+	return -1
+
+
+func _begin_drag(pos: Vector2) -> bool:
+	var idx := _slime_at(pos)
+	if idx < 0:
+		return false
+	drag_index = idx
+	var c: Dictionary = characters[idx]
+	var ground_y := _ground_y()
+	drag_offset = Vector2(float(c["x"]) - pos.x, (ground_y - float(c["y"])) - pos.y)
+	c["vx"] = 0.0
+	c["vy"] = 0.0
+	c["squash"] = 0.0
+	c["ouch_left"] = OUCH_TIME
+	if rng.randf() < SPEECH_CLICK_CHANCE:
+		_say_random_line(idx)
+	Input.set_default_cursor_shape(Input.CURSOR_DRAG)
+	return true
+
+
+func _update_slime_drag(c: Dictionary, delta: float) -> void:
+	c["ouch_left"] = OUCH_TIME
+	var ground_y := _ground_y()
+	var width := _stage_width()
+	var half_w: float = _character_width(c) * 0.5 + 6.0
+	var ch: float = _character_height(c)
+	var left := half_w
+	var right := width - half_w
+	var mouse := get_local_mouse_position()
+	var target_x: float = clampf(mouse.x + drag_offset.x, left, maxf(left, right))
+	var target_y: float = clampf(ground_y - (mouse.y + drag_offset.y), 0.0, maxf(0.0, ground_y - ch))
+	var desired_vx: float = clampf((target_x - float(c["x"])) * DRAG_FOLLOW, -DRAG_MAX_SPEED, DRAG_MAX_SPEED)
+	var desired_vy: float = clampf((target_y - float(c["y"])) * DRAG_FOLLOW, -DRAG_MAX_SPEED, DRAG_MAX_SPEED)
+	var rate: float = 1.0 - exp(-DRAG_RESPONSE * delta)
+	c["vx"] = lerpf(float(c["vx"]), desired_vx, rate)
+	c["vy"] = lerpf(float(c["vy"]), desired_vy, rate)
+	c["squash"] = 0.0
+	var prev_x: float = float(c["x"])
+	var prev_y: float = float(c["y"])
+	c["x"] = float(c["x"]) + float(c["vx"]) * delta
+	c["y"] = float(c["y"]) + float(c["vy"]) * delta
+	if float(c["x"]) < left:
+		c["x"] = left
+		if float(c["vx"]) < 0.0:
+			c["vx"] = 0.0
+	elif float(c["x"]) > right:
+		c["x"] = right
+		if float(c["vx"]) > 0.0:
+			c["vx"] = 0.0
+	var foot: float = _character_width(c) * 0.28
+	for box in boxes:
+		var box_top: float = float(box["y"]) + float(box["h"])
+		var box_bottom: float = float(box["y"])
+		var box_left: float = float(box["x"]) - float(box["w"]) * 0.5
+		var box_right: float = float(box["x"]) + float(box["w"]) * 0.5
+		var over_x: bool = float(c["x"]) + foot > box_left and float(c["x"]) - foot < box_right
+		if over_x and float(c["vy"]) <= 0.0 and prev_y >= box_top - 1.0 and float(c["y"]) <= box_top and float(c["y"]) > box_top - 80.0:
+			c["y"] = box_top
+			if float(c["vy"]) < 0.0:
+				c["vy"] = 0.0
+			continue
+		if over_x and float(c["vy"]) > 0.0 and prev_y + ch <= box_bottom + 1.0 and float(c["y"]) + ch > box_bottom:
+			c["y"] = box_bottom - ch
+			c["vy"] = 0.0
+			continue
+		var vertical_overlap: bool = float(c["y"]) < box_top - 0.5 and float(c["y"]) + ch > box_bottom
+		if not vertical_overlap:
+			continue
+		if prev_x <= box_left - foot and float(c["x"]) > box_left - foot:
+			c["x"] = box_left - foot
+			if float(c["vx"]) > 0.0:
+				c["vx"] = 0.0
+		elif prev_x >= box_right + foot and float(c["x"]) < box_right + foot:
+			c["x"] = box_right + foot
+			if float(c["vx"]) < 0.0:
+				c["vx"] = 0.0
+		elif float(c["x"]) + foot > box_left and float(c["x"]) - foot < box_right:
+			if float(c["x"]) < float(box["x"]):
+				c["x"] = box_left - foot
+			else:
+				c["x"] = box_right + foot
+			c["vx"] = 0.0
+	if float(c["y"]) < 0.0:
+		c["y"] = 0.0
+		if float(c["vy"]) < 0.0:
+			c["vy"] = 0.0
+	if absf(float(c["vx"])) > 1.0:
+		c["dir"] = 1.0 if float(c["vx"]) > 0.0 else -1.0
+
+
+func _end_drag() -> void:
+	if drag_index >= 0 and drag_index < characters.size():
+		var c: Dictionary = characters[drag_index]
+		c["vx"] = clampf(float(c["vx"]), -DRAG_RELEASE_MAX, DRAG_RELEASE_MAX)
+		c["vy"] = clampf(float(c["vy"]), -DRAG_RELEASE_MAX, DRAG_RELEASE_MAX)
+		c["hop_timer"] = rng.randf_range(0.25, 0.8)
+	drag_index = -1
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _begin_box_drag(pos: Vector2) -> bool:
+	var idx := _box_at(pos)
+	if idx < 0:
+		return false
+	drag_box_index = idx
+	var b: Dictionary = boxes[idx]
+	var ground_y := _ground_y()
+	drag_offset = Vector2(float(b["x"]) - pos.x, (ground_y - (float(b["y"]) + float(b["h"]) * 0.5)) - pos.y)
+	Input.set_default_cursor_shape(Input.CURSOR_DRAG)
+	return true
+
+
+func _update_box_drag_to(pos: Vector2) -> void:
+	if drag_box_index < 0 or drag_box_index >= boxes.size():
+		return
+	var b: Dictionary = boxes[drag_box_index]
+	var w: float = float(b["w"])
+	var h: float = float(b["h"])
+	var width := _stage_width()
+	var ground_y := _ground_y()
+	var target_x: float = pos.x + drag_offset.x
+	var target_center_y: float = pos.y + drag_offset.y
+	b["x"] = clampf(target_x, w * 0.5, maxf(w * 0.5, width - w * 0.5))
+	var center_alt: float = ground_y - target_center_y
+	b["y"] = clampf(center_alt - h * 0.5, 0.0, maxf(0.0, ground_y - h))
+
+
+func _end_box_drag() -> void:
+	drag_box_index = -1
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _begin_ball_drag(pos: Vector2) -> bool:
+	var idx := _ball_at(pos)
+	if idx < 0:
+		return false
+	drag_ball_index = idx
+	var b: Dictionary = balls[idx]
+	var ground_y := _ground_y()
+	drag_offset = Vector2(float(b["x"]) - pos.x, (ground_y - float(b["y"])) - pos.y)
+	b["vx"] = 0.0
+	b["vy"] = 0.0
+	Input.set_default_cursor_shape(Input.CURSOR_DRAG)
+	return true
+
+
+func _end_ball_drag() -> void:
+	if drag_ball_index >= 0 and drag_ball_index < balls.size():
+		var b: Dictionary = balls[drag_ball_index]
+		b["vx"] = clampf(float(b["vx"]), -DRAG_RELEASE_MAX, DRAG_RELEASE_MAX)
+		b["vy"] = clampf(float(b["vy"]), -DRAG_RELEASE_MAX, DRAG_RELEASE_MAX)
+	drag_ball_index = -1
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if about_dialog != null and about_dialog.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+				_close_about_dialog()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton and event.pressed:
+			if not about_dialog.get_global_rect().has_point(event.position):
+				_close_about_dialog()
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			if event.pressed:
+				_open_context_menu(event.position)
+				get_viewport().set_input_as_handled()
+			return
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				if context_menu != null and context_menu.visible:
+					_close_context_menu()
+					get_viewport().set_input_as_handled()
+					return
+				if _begin_ball_drag(event.position):
+					get_viewport().set_input_as_handled()
+				elif _begin_drag(event.position):
+					get_viewport().set_input_as_handled()
+				elif _begin_box_drag(event.position):
+					get_viewport().set_input_as_handled()
+			elif drag_index >= 0:
+				_end_drag()
+				get_viewport().set_input_as_handled()
+			elif drag_ball_index >= 0:
+				_end_ball_drag()
+				get_viewport().set_input_as_handled()
+			elif drag_box_index >= 0:
+				_end_box_drag()
+				get_viewport().set_input_as_handled()
+			return
+	if event is InputEventMouseMotion:
+		if _stage_grip != null and Rect2(_stage_grip.position, _stage_grip.size).has_point(event.position):
+			Input.set_default_cursor_shape(Input.CURSOR_FDIAGSIZE)
+		elif drag_index < 0:
+			var shape := Input.CURSOR_POINTING_HAND if (_ball_at(event.position) >= 0 or _slime_at(event.position) >= 0 or _box_at(event.position) >= 0) else Input.CURSOR_ARROW
+			Input.set_default_cursor_shape(shape)
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_1, KEY_KP_1:
+				set_key_color(KEY_PRESETS[0])
+			KEY_2, KEY_KP_2:
+				set_key_color(KEY_PRESETS[1])
+			KEY_3, KEY_KP_3:
+				set_key_color(KEY_PRESETS[2])
+			KEY_4, KEY_KP_4:
+				set_key_color(KEY_PRESETS[3])
+			KEY_T:
+				show_tags = not show_tags
+				save_config()
+			KEY_C:
+				add_character()
+			KEY_X:
+				if characters.size() > 1:
+					remove_character(characters.size() - 1)
+			KEY_F1:
+				if control_window != null:
+					control_window.visible = not control_window.visible
+			KEY_ESCAPE:
+				if context_menu != null and context_menu.visible:
+					_close_context_menu()
+				elif ball_dialog != null and ball_dialog.visible:
+					_close_ball_dialog()
+				elif box_dialog != null and box_dialog.visible:
+					_close_box_dialog()
+				elif slime_dialog != null and slime_dialog.visible:
+					_close_slime_dialog()
+				else:
+					get_tree().quit()
+			_:
+				return
+		_close_context_menu()
+		if control_panel != null:
+			control_panel.sync()
+		queue_redraw()
+
+
+# ---------------------------------------------------------------------------
+# Context menu
+# ---------------------------------------------------------------------------
+
+func _create_context_menu() -> void:
+	menu_layer = CanvasLayer.new()
+	menu_layer.layer = 20
+	add_child(menu_layer)
+	context_menu = PanelContainer.new()
+	context_menu.theme = Win95Theme.build_theme()
+	context_menu.add_theme_stylebox_override("panel", Win95Theme.raised_box(3, 3, 3, 3))
+	context_menu.visible = false
+	menu_layer.add_child(context_menu)
+	_menu_box = VBoxContainer.new()
+	_menu_box.add_theme_constant_override("separation", 0)
+	context_menu.add_child(_menu_box)
+	context_menu.custom_minimum_size.x = 230
+
+
+func _menu_item(text: String, callback: Callable, disabled: bool = false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.disabled = disabled
+	b.add_theme_stylebox_override("normal", Win95Theme.empty_box(10, 4, 10, 4))
+	b.add_theme_stylebox_override("hover", Win95Theme.flat_box(Color("000080"), 10, 4, 10, 4))
+	b.add_theme_stylebox_override("pressed", Win95Theme.flat_box(Color("000080"), 10, 4, 10, 4))
+	b.add_theme_stylebox_override("disabled", Win95Theme.empty_box(10, 4, 10, 4))
+	b.add_theme_stylebox_override("focus", Win95Theme.empty_box())
+	b.add_theme_color_override("font_color", Color("000000"))
+	b.add_theme_color_override("font_hover_color", Color("ffffff"))
+	b.add_theme_color_override("font_pressed_color", Color("ffffff"))
+	b.add_theme_color_override("font_hover_pressed_color", Color("ffffff"))
+	b.add_theme_color_override("font_focus_color", Color("000000"))
+	b.add_theme_color_override("font_disabled_color", Color("808080"))
+	if callback.is_valid():
+		b.pressed.connect(callback)
+	return b
+
+
+func _ball_at(pos: Vector2) -> int:
+	var ground_y := _ground_y()
+	for i in range(balls.size() - 1, -1, -1):
+		var b: Dictionary = balls[i]
+		var center := Vector2(float(b["x"]), ground_y - float(b["y"]))
+		if center.distance_squared_to(pos) <= float(b["r"]) * float(b["r"]):
+			return i
+	return -1
+
+
+func _open_context_menu(pos: Vector2) -> void:
+	_close_ball_dialog()
+	_close_box_dialog()
+	_close_slime_dialog()
+	exit_hover = false
+	_menu_pos = pos
+	var ball_idx := _ball_at(pos)
+	if ball_idx >= 0:
+		_menu_kind = "ball"
+		_menu_index = ball_idx
+	else:
+		var slime_idx := _slime_at(pos)
+		if slime_idx >= 0:
+			_menu_kind = "slime"
+			_menu_index = slime_idx
+		else:
+			var box_idx := _box_at(pos)
+			if box_idx >= 0:
+				_menu_kind = "box"
+				_menu_index = box_idx
+			else:
+				_menu_kind = "background"
+				_menu_index = -1
+	for child in _menu_box.get_children():
+		_menu_box.remove_child(child)
+		child.queue_free()
+	match _menu_kind:
+		"ball":
+			_menu_box.add_child(_menu_item("Delete ball", _on_menu_delete_ball))
+			_menu_box.add_child(_menu_item("Ball settings...", _on_menu_ball_settings))
+		"slime":
+			var nm := str(characters[_menu_index]["name"])
+			_menu_box.add_child(_menu_item("Slime: %s" % nm, Callable(), true))
+			_menu_box.add_child(_menu_item("Slime settings...", _on_menu_slime_settings))
+		"box":
+			_menu_box.add_child(_menu_item("Delete box", _on_menu_delete_box))
+			_menu_box.add_child(_menu_item("Box settings...", _on_menu_box_settings))
+		_:
+			_menu_box.add_child(_menu_item("Open control panel", _on_menu_open_controls))
+			_menu_box.add_child(_menu_item("Open conductor", _on_menu_open_conductor))
+			_menu_box.add_child(_menu_item("Spawn slime", _on_menu_spawn_slime))
+			_menu_box.add_child(_menu_item("Spawn ball", _on_menu_spawn_ball))
+			_menu_box.add_child(_menu_item("Spawn box", _on_menu_spawn_box))
+			_menu_box.add_child(_menu_item("About", _on_menu_about))
+			var exit_item := _menu_item("Exit", _on_menu_exit)
+			exit_item.mouse_entered.connect(func(): exit_hover = true)
+			exit_item.mouse_exited.connect(func(): exit_hover = false)
+			_menu_box.add_child(exit_item)
+	context_menu.visible = true
+	context_menu.size = context_menu.get_combined_minimum_size()
+	var vs := get_viewport_rect().size
+	var msize := context_menu.size
+	context_menu.position = Vector2(
+		clampf(pos.x, 4.0, maxf(4.0, vs.x - msize.x - 4.0)),
+		clampf(pos.y, 4.0, maxf(4.0, vs.y - msize.y - 4.0))
+	)
+
+
+func _close_context_menu() -> void:
+	exit_hover = false
+	if context_menu != null:
+		context_menu.visible = false
+
+
+func _on_menu_open_controls() -> void:
+	_close_context_menu()
+	if control_window != null:
+		control_window.show()
+
+
+func _on_menu_open_conductor() -> void:
+	_close_context_menu()
+	if conductor_window != null:
+		conductor_window.show()
+
+
+func _on_menu_about() -> void:
+	_close_context_menu()
+	_open_about_dialog()
+
+
+func _on_menu_exit() -> void:
+	_close_context_menu()
+	get_tree().quit()
+
+
+func _on_menu_spawn_ball() -> void:
+	_close_context_menu()
+	spawn_ball(_menu_pos)
+
+
+func _on_menu_spawn_box() -> void:
+	_close_context_menu()
+	spawn_box(_menu_pos)
+
+
+func _on_menu_spawn_slime() -> void:
+	var click_x := _menu_pos.x
+	_close_context_menu()
+	var idx := add_character(click_x)
+	if control_panel != null:
+		control_panel.sync()
+		control_panel.select_character(idx)
+
+
+func _on_menu_slime_settings() -> void:
+	var idx := _menu_index
+	var pos := _menu_pos
+	_close_context_menu()
+	_open_slime_dialog(idx, pos)
+
+
+func _on_menu_delete_ball() -> void:
+	var idx := _menu_index
+	_close_context_menu()
+	_delete_ball(idx)
+
+
+func _on_menu_ball_settings() -> void:
+	var idx := _menu_index
+	var pos := _menu_pos
+	_close_context_menu()
+	_open_ball_dialog(idx, pos)
+
+
+func _on_menu_delete_box() -> void:
+	var idx := _menu_index
+	_close_context_menu()
+	_delete_box(idx)
+
+
+func _on_menu_box_settings() -> void:
+	var idx := _menu_index
+	var pos := _menu_pos
+	_close_context_menu()
+	_open_box_dialog(idx, pos)
+
+
+func _create_about_dialog() -> void:
+	about_dialog = PanelContainer.new()
+	about_dialog.theme = Win95Theme.build_theme()
+	about_dialog.add_theme_stylebox_override("panel", Win95Theme.raised_box(6, 6, 6, 6))
+	about_dialog.visible = false
+	menu_layer.add_child(about_dialog)
+	about_dialog.custom_minimum_size.x = 520
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 7)
+	about_dialog.add_child(box)
+
+	var bar := TitleBarScript.new()
+	bar.title = "About ScreenToy"
+	bar.drag_target = about_dialog
+	bar.close_pressed.connect(_close_about_dialog)
+	box.add_child(bar)
+
+	var splash := PanelContainer.new()
+	splash.add_theme_stylebox_override("panel", Win95Theme.flat_box(Color("000080"), 14, 10, 14, 10))
+	box.add_child(splash)
+
+	var splash_box := VBoxContainer.new()
+	splash_box.add_theme_constant_override("separation", 4)
+	splash.add_child(splash_box)
+
+	var logo := AboutLogoScript.new()
+	logo.slime_texture = _slime_texture(Color("5bc0eb"), false, false, true)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	splash_box.add_child(logo)
+
+	var title := Label.new()
+	title.text = "ScreenToy"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_color", Color("ffd166"))
+	splash_box.add_child(title)
+
+	var tagline := Label.new()
+	tagline.text = "Green Screen Character Simulation Engine"
+	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tagline.add_theme_font_size_override("font_size", 16)
+	tagline.add_theme_color_override("font_color", Color("ffffff"))
+	splash_box.add_child(tagline)
+
+	var version := Label.new()
+	version.text = "Version 0.3  •  2026 custom.fish"
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	version.add_theme_font_size_override("font_size", 14)
+	version.add_theme_color_override("font_color", Color("a0e7e5"))
+	splash_box.add_child(version)
+
+	var footer := HBoxContainer.new()
+	box.add_child(footer)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(spacer)
+	var ok_btn := Button.new()
+	ok_btn.text = "OK"
+	ok_btn.custom_minimum_size.x = 84
+	ok_btn.pressed.connect(_close_about_dialog)
+	footer.add_child(ok_btn)
+
+
+func _open_about_dialog() -> void:
+	if about_dialog == null:
+		return
+	about_dialog.visible = true
+	about_dialog.size = about_dialog.get_combined_minimum_size()
+	var vs := get_viewport_rect().size
+	about_dialog.position = Vector2(
+		maxf(0.0, (vs.x - about_dialog.size.x) * 0.5),
+		maxf(0.0, (vs.y - about_dialog.size.y) * 0.5)
+	)
+
+
+func _close_about_dialog() -> void:
+	if about_dialog != null:
+		about_dialog.visible = false
+
+
+func _delete_ball(index: int) -> void:
+	if index < 0 or index >= balls.size():
+		return
+	if _dialog_ball_index == index:
+		_close_ball_dialog()
+	elif _dialog_ball_index > index:
+		_dialog_ball_index -= 1
+	if drag_ball_index == index:
+		drag_ball_index = -1
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	elif drag_ball_index > index:
+		drag_ball_index -= 1
+	balls.remove_at(index)
+
+
+func _delete_box(index: int) -> void:
+	if index < 0 or index >= boxes.size():
+		return
+	if _box_dialog_index == index:
+		_close_box_dialog()
+	elif _box_dialog_index > index:
+		_box_dialog_index -= 1
+	if drag_box_index == index:
+		drag_box_index = -1
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	elif drag_box_index > index:
+		drag_box_index -= 1
+	boxes.remove_at(index)
+
+
+# ---------------------------------------------------------------------------
+# Ball settings dialog
+# ---------------------------------------------------------------------------
+
+func _create_ball_dialog() -> void:
+	ball_dialog = PanelContainer.new()
+	ball_dialog.theme = Win95Theme.build_theme()
+	ball_dialog.add_theme_stylebox_override("panel", Win95Theme.raised_box(6, 6, 6, 6))
+	ball_dialog.visible = false
+	menu_layer.add_child(ball_dialog)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 7)
+	ball_dialog.add_child(box)
+	var bar := TitleBarScript.new()
+	bar.title = "Ball settings"
+	bar.drag_target = ball_dialog
+	bar.close_pressed.connect(_close_ball_dialog)
+	box.add_child(bar)
+
+	_dialog_scale_slider = HSlider.new()
+	_dialog_scale_slider.min_value = 0.3
+	_dialog_scale_slider.max_value = 3.0
+	_dialog_scale_slider.step = 0.05
+	_dialog_scale_label = Label.new()
+	_dialog_scale_slider.value_changed.connect(func(v: float): _on_dialog_param_changed("scale", v, _dialog_scale_label, "%.2fx"))
+	box.add_child(_ball_setting_row("Scale", _dialog_scale_slider, _dialog_scale_label))
+
+	_dialog_gravity_slider = HSlider.new()
+	_dialog_gravity_slider.min_value = 0.0
+	_dialog_gravity_slider.max_value = 2.5
+	_dialog_gravity_slider.step = 0.05
+	_dialog_gravity_label = Label.new()
+	_dialog_gravity_slider.value_changed.connect(func(v: float): _on_dialog_param_changed("gravity", v, _dialog_gravity_label, "%.2f"))
+	box.add_child(_ball_setting_row("Gravity", _dialog_gravity_slider, _dialog_gravity_label))
+
+	_dialog_bounce_slider = HSlider.new()
+	_dialog_bounce_slider.min_value = 0.0
+	_dialog_bounce_slider.max_value = 1.0
+	_dialog_bounce_slider.step = 0.05
+	_dialog_bounce_label = Label.new()
+	_dialog_bounce_slider.value_changed.connect(func(v: float): _on_dialog_param_changed("bounce", v, _dialog_bounce_label, "%.2f"))
+	box.add_child(_ball_setting_row("Bounce", _dialog_bounce_slider, _dialog_bounce_label))
+
+	_dialog_friction_slider = HSlider.new()
+	_dialog_friction_slider.min_value = 0.0
+	_dialog_friction_slider.max_value = 5.0
+	_dialog_friction_slider.step = 0.1
+	_dialog_friction_label = Label.new()
+	_dialog_friction_slider.value_changed.connect(func(v: float): _on_dialog_param_changed("friction", v, _dialog_friction_label, "%.1f"))
+	box.add_child(_ball_setting_row("Friction", _dialog_friction_slider, _dialog_friction_label))
+
+
+
+
+func _ball_setting_row(title: String, slider: HSlider, value_label: Label) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var lbl := Label.new()
+	lbl.text = title
+	lbl.custom_minimum_size.x = 80
+	row.add_child(lbl)
+	slider.custom_minimum_size.x = 180
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(slider)
+	value_label.custom_minimum_size.x = 64
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(value_label)
+	return row
+
+
+func _open_ball_dialog(index: int, pos: Vector2) -> void:
+	if index < 0 or index >= balls.size():
+		return
+	_dialog_ball_index = index
+	var b: Dictionary = balls[index]
+	_dialog_loading = true
+	_dialog_scale_slider.value = float(b["scale"])
+	_dialog_scale_label.text = "%.2fx" % float(b["scale"])
+	_dialog_gravity_slider.value = float(b["gravity"])
+	_dialog_gravity_label.text = "%.2f" % float(b["gravity"])
+	_dialog_bounce_slider.value = float(b["bounce"])
+	_dialog_bounce_label.text = "%.2f" % float(b["bounce"])
+	_dialog_friction_slider.value = float(b["friction"])
+	_dialog_friction_label.text = "%.1f" % float(b["friction"])
+	_dialog_loading = false
+	ball_dialog.visible = true
+	ball_dialog.size = ball_dialog.get_combined_minimum_size()
+	var vs := get_viewport_rect().size
+	var dsize := ball_dialog.size
+	ball_dialog.position = Vector2(
+		clampf(pos.x, 4.0, maxf(4.0, vs.x - dsize.x - 4.0)),
+		clampf(pos.y, 4.0, maxf(4.0, vs.y - dsize.y - 4.0))
+	)
+
+
+func _close_ball_dialog() -> void:
+	if ball_dialog != null:
+		ball_dialog.visible = false
+	_dialog_ball_index = -1
+
+
+func _on_dialog_param_changed(key: String, value: float, label: Label, fmt: String) -> void:
+	label.text = fmt % value
+	if _dialog_loading or _dialog_ball_index < 0 or _dialog_ball_index >= balls.size():
+		return
+	var b: Dictionary = balls[_dialog_ball_index]
+	b[key] = value
+	if key == "scale":
+		b["r"] = BALL_RADIUS * value
+
+
+# ---------------------------------------------------------------------------
+# Box settings dialog
+# ---------------------------------------------------------------------------
+
+func _create_box_dialog() -> void:
+	box_dialog = PanelContainer.new()
+	box_dialog.theme = Win95Theme.build_theme()
+	box_dialog.add_theme_stylebox_override("panel", Win95Theme.raised_box(6, 6, 6, 6))
+	box_dialog.visible = false
+	menu_layer.add_child(box_dialog)
+	var root_box := VBoxContainer.new()
+	root_box.add_theme_constant_override("separation", 7)
+	box_dialog.add_child(root_box)
+	var bar := TitleBarScript.new()
+	bar.title = "Box settings"
+	bar.drag_target = box_dialog
+	bar.close_pressed.connect(_close_box_dialog)
+	root_box.add_child(bar)
+
+	_box_w_slider = HSlider.new()
+	_box_w_slider.min_value = 40.0
+	_box_w_slider.max_value = 600.0
+	_box_w_slider.step = 5.0
+	_box_w_label = Label.new()
+	_box_w_slider.value_changed.connect(func(v: float): _on_box_param_changed("w", v, _box_w_label, "%.0fpx"))
+	root_box.add_child(_ball_setting_row("Width", _box_w_slider, _box_w_label))
+
+	_box_h_slider = HSlider.new()
+	_box_h_slider.min_value = 10.0
+	_box_h_slider.max_value = 300.0
+	_box_h_slider.step = 5.0
+	_box_h_label = Label.new()
+	_box_h_slider.value_changed.connect(func(v: float): _on_box_param_changed("h", v, _box_h_label, "%.0fpx"))
+	root_box.add_child(_ball_setting_row("Height", _box_h_slider, _box_h_label))
+
+
+
+
+func _open_box_dialog(index: int, pos: Vector2) -> void:
+	if index < 0 or index >= boxes.size():
+		return
+	_box_dialog_index = index
+	var b: Dictionary = boxes[index]
+	_box_dialog_loading = true
+	_box_w_slider.value = float(b["w"])
+	_box_w_label.text = "%.0fpx" % float(b["w"])
+	_box_h_slider.value = float(b["h"])
+	_box_h_label.text = "%.0fpx" % float(b["h"])
+	_box_dialog_loading = false
+	box_dialog.visible = true
+	box_dialog.size = box_dialog.get_combined_minimum_size()
+	var vs := get_viewport_rect().size
+	var dsize := box_dialog.size
+	box_dialog.position = Vector2(
+		clampf(pos.x, 4.0, maxf(4.0, vs.x - dsize.x - 4.0)),
+		clampf(pos.y, 4.0, maxf(4.0, vs.y - dsize.y - 4.0))
+	)
+
+
+func _close_box_dialog() -> void:
+	if box_dialog != null:
+		box_dialog.visible = false
+	_box_dialog_index = -1
+
+
+func _on_box_param_changed(key: String, value: float, label: Label, fmt: String) -> void:
+	label.text = fmt % value
+	if _box_dialog_loading or _box_dialog_index < 0 or _box_dialog_index >= boxes.size():
+		return
+	var b: Dictionary = boxes[_box_dialog_index]
+	b[key] = value
+
+
+# ---------------------------------------------------------------------------
+# Slime settings dialog
+# ---------------------------------------------------------------------------
+
+func _create_slime_dialog() -> void:
+	slime_dialog = PanelContainer.new()
+	slime_dialog.theme = Win95Theme.build_theme()
+	slime_dialog.add_theme_stylebox_override("panel", Win95Theme.raised_box(6, 6, 6, 6))
+	slime_dialog.custom_minimum_size.x = 620
+	slime_dialog.visible = false
+	menu_layer.add_child(slime_dialog)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 7)
+	slime_dialog.add_child(box)
+	var bar := TitleBarScript.new()
+	bar.title = "Slime settings"
+	bar.drag_target = slime_dialog
+	bar.close_pressed.connect(_close_slime_dialog)
+	box.add_child(bar)
+
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	box.add_child(name_row)
+	var name_lbl := Label.new()
+	name_lbl.text = "Name"
+	name_lbl.custom_minimum_size.x = 80
+	name_row.add_child(name_lbl)
+	_slime_name_edit = LineEdit.new()
+	_slime_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_slime_name_edit.placeholder_text = "Name tag text"
+	_slime_name_edit.text_changed.connect(_on_slime_name_changed)
+	name_row.add_child(_slime_name_edit)
+
+	_slime_speed_slider = HSlider.new()
+	_slime_speed_slider.min_value = 20.0
+	_slime_speed_slider.max_value = 250.0
+	_slime_speed_slider.step = 5.0
+	_slime_speed_slider.value_changed.connect(_on_slime_speed_changed)
+	_slime_speed_label = Label.new()
+	box.add_child(_ball_setting_row("Speed", _slime_speed_slider, _slime_speed_label))
+
+	_slime_jump_slider = HSlider.new()
+	_slime_jump_slider.min_value = 20.0
+	_slime_jump_slider.max_value = 250.0
+	_slime_jump_slider.step = 5.0
+	_slime_jump_slider.value_changed.connect(_on_slime_jump_changed)
+	_slime_jump_label = Label.new()
+	box.add_child(_ball_setting_row("Jump", _slime_jump_slider, _slime_jump_label))
+
+	_slime_scale_slider = HSlider.new()
+	_slime_scale_slider.min_value = 0.5
+	_slime_scale_slider.max_value = 2.0
+	_slime_scale_slider.step = 0.05
+	_slime_scale_slider.value_changed.connect(_on_slime_scale_changed)
+	_slime_scale_label = Label.new()
+	box.add_child(_ball_setting_row("Scale", _slime_scale_slider, _slime_scale_label))
+
+	var hat_row := HBoxContainer.new()
+	hat_row.add_theme_constant_override("separation", 8)
+	box.add_child(hat_row)
+	var hat_lbl := Label.new()
+	hat_lbl.text = "Hat"
+	hat_lbl.custom_minimum_size.x = 80
+	hat_row.add_child(hat_lbl)
+	_slime_hat_option = OptionButton.new()
+	for label in HAT_LABELS:
+		_slime_hat_option.add_item(label)
+	_slime_hat_option.item_selected.connect(_on_slime_hat_selected)
+	hat_row.add_child(_slime_hat_option)
+
+	var accessory_row := HBoxContainer.new()
+	accessory_row.add_theme_constant_override("separation", 8)
+	box.add_child(accessory_row)
+	var accessory_lbl := Label.new()
+	accessory_lbl.text = "Accessory"
+	accessory_lbl.custom_minimum_size.x = 80
+	accessory_row.add_child(accessory_lbl)
+	_slime_accessory_option = OptionButton.new()
+	for label in ACCESSORY_LABELS:
+		_slime_accessory_option.add_item(label)
+	_slime_accessory_option.item_selected.connect(_on_slime_accessory_selected)
+	accessory_row.add_child(_slime_accessory_option)
+
+	var sprite_row := HBoxContainer.new()
+	sprite_row.add_theme_constant_override("separation", 7)
+	box.add_child(sprite_row)
+	var sprite_lbl := Label.new()
+	sprite_lbl.text = "Sprite"
+	sprite_lbl.custom_minimum_size.x = 80
+	sprite_row.add_child(sprite_lbl)
+	_slime_sprite_edit = LineEdit.new()
+	_slime_sprite_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_slime_sprite_edit.placeholder_text = "PNG / JPG / WebP path (optional)"
+	_slime_sprite_edit.text_changed.connect(_on_slime_sprite_path_changed)
+	sprite_row.add_child(_slime_sprite_edit)
+	_slime_sprite_browse = Button.new()
+	_slime_sprite_browse.text = "Browse..."
+	_slime_sprite_browse.pressed.connect(_on_slime_browse.bind("sprite"))
+	sprite_row.add_child(_slime_sprite_browse)
+	_slime_sprite_clear = Button.new()
+	_slime_sprite_clear.text = "Clear"
+	_slime_sprite_clear.pressed.connect(_set_slime_sprite_variant.bind("sprite", ""))
+	sprite_row.add_child(_slime_sprite_clear)
+
+	var blink_row := HBoxContainer.new()
+	blink_row.add_theme_constant_override("separation", 7)
+	box.add_child(blink_row)
+	_slime_sprite_blink_check = CheckBox.new()
+	_slime_sprite_blink_check.text = "Blink"
+	_slime_sprite_blink_check.custom_minimum_size.x = 80
+	_slime_sprite_blink_check.toggled.connect(_on_slime_sprite_blink_toggled)
+	blink_row.add_child(_slime_sprite_blink_check)
+	_slime_sprite_blink_edit = LineEdit.new()
+	_slime_sprite_blink_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_slime_sprite_blink_edit.placeholder_text = "Blink image (optional)"
+	_slime_sprite_blink_edit.text_changed.connect(_on_slime_sprite_variant_changed.bind("sprite_blink"))
+	blink_row.add_child(_slime_sprite_blink_edit)
+	_slime_sprite_blink_browse = Button.new()
+	_slime_sprite_blink_browse.text = "Browse..."
+	_slime_sprite_blink_browse.pressed.connect(_on_slime_browse.bind("sprite_blink"))
+	blink_row.add_child(_slime_sprite_blink_browse)
+	_slime_sprite_blink_clear = Button.new()
+	_slime_sprite_blink_clear.text = "Clear"
+	_slime_sprite_blink_clear.pressed.connect(_set_slime_sprite_variant.bind("sprite_blink", ""))
+	blink_row.add_child(_slime_sprite_blink_clear)
+
+	var ouch_row := HBoxContainer.new()
+	ouch_row.add_theme_constant_override("separation", 7)
+	box.add_child(ouch_row)
+	_slime_sprite_ouch_check = CheckBox.new()
+	_slime_sprite_ouch_check.text = "Ouch"
+	_slime_sprite_ouch_check.custom_minimum_size.x = 80
+	_slime_sprite_ouch_check.toggled.connect(_on_slime_sprite_ouch_toggled)
+	ouch_row.add_child(_slime_sprite_ouch_check)
+	_slime_sprite_ouch_edit = LineEdit.new()
+	_slime_sprite_ouch_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_slime_sprite_ouch_edit.placeholder_text = "Ouch image (optional)"
+	_slime_sprite_ouch_edit.text_changed.connect(_on_slime_sprite_variant_changed.bind("sprite_ouch"))
+	ouch_row.add_child(_slime_sprite_ouch_edit)
+	_slime_sprite_ouch_browse = Button.new()
+	_slime_sprite_ouch_browse.text = "Browse..."
+	_slime_sprite_ouch_browse.pressed.connect(_on_slime_browse.bind("sprite_ouch"))
+	ouch_row.add_child(_slime_sprite_ouch_browse)
+	_slime_sprite_ouch_clear = Button.new()
+	_slime_sprite_ouch_clear.text = "Clear"
+	_slime_sprite_ouch_clear.pressed.connect(_set_slime_sprite_variant.bind("sprite_ouch", ""))
+	ouch_row.add_child(_slime_sprite_ouch_clear)
+
+	var happy_row := HBoxContainer.new()
+	happy_row.add_theme_constant_override("separation", 7)
+	box.add_child(happy_row)
+	_slime_sprite_happy_check = CheckBox.new()
+	_slime_sprite_happy_check.text = "Happy"
+	_slime_sprite_happy_check.custom_minimum_size.x = 80
+	_slime_sprite_happy_check.toggled.connect(_on_slime_sprite_happy_toggled)
+	happy_row.add_child(_slime_sprite_happy_check)
+	_slime_sprite_happy_edit = LineEdit.new()
+	_slime_sprite_happy_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_slime_sprite_happy_edit.placeholder_text = "Happy image (optional)"
+	_slime_sprite_happy_edit.text_changed.connect(_on_slime_sprite_variant_changed.bind("sprite_happy"))
+	happy_row.add_child(_slime_sprite_happy_edit)
+	_slime_sprite_happy_browse = Button.new()
+	_slime_sprite_happy_browse.text = "Browse..."
+	_slime_sprite_happy_browse.pressed.connect(_on_slime_browse.bind("sprite_happy"))
+	happy_row.add_child(_slime_sprite_happy_browse)
+	_slime_sprite_happy_clear = Button.new()
+	_slime_sprite_happy_clear.text = "Clear"
+	_slime_sprite_happy_clear.pressed.connect(_set_slime_sprite_variant.bind("sprite_happy", ""))
+	happy_row.add_child(_slime_sprite_happy_clear)
+
+	_slime_attachment_section = VBoxContainer.new()
+	_slime_attachment_section.visible = false
+	_slime_attachment_section.add_theme_constant_override("separation", 7)
+	box.add_child(_slime_attachment_section)
+	_slime_attachment_selector = AttachmentSelectorScript.new()
+	_slime_attachment_selector.attachment_changed.connect(_on_slime_attachment_changed)
+	_slime_attachment_selector.attachment_finished.connect(_on_slime_attachment_finished)
+	_slime_attachment_section.add_child(_slime_attachment_selector)
+
+	_slime_hat_scale_slider = HSlider.new()
+	_slime_hat_scale_slider.min_value = 0.25
+	_slime_hat_scale_slider.max_value = 3.0
+	_slime_hat_scale_slider.step = 0.05
+	_slime_hat_scale_slider.value_changed.connect(_on_slime_hat_scale_changed)
+	_slime_hat_scale_label = Label.new()
+	_slime_attachment_section.add_child(_ball_setting_row("Hat scale", _slime_hat_scale_slider, _slime_hat_scale_label))
+
+	_slime_accessory_scale_slider = HSlider.new()
+	_slime_accessory_scale_slider.min_value = 0.25
+	_slime_accessory_scale_slider.max_value = 3.0
+	_slime_accessory_scale_slider.step = 0.05
+	_slime_accessory_scale_slider.value_changed.connect(_on_slime_accessory_scale_changed)
+	_slime_accessory_scale_label = Label.new()
+	_slime_attachment_section.add_child(_ball_setting_row("Accessory scale", _slime_accessory_scale_slider, _slime_accessory_scale_label))
+
+	var body_row := HBoxContainer.new()
+	body_row.add_theme_constant_override("separation", 8)
+	box.add_child(body_row)
+	var body_lbl := Label.new()
+	body_lbl.text = "Body"
+	body_lbl.custom_minimum_size.x = 80
+	body_row.add_child(body_lbl)
+	_slime_body_picker = ColorPickerButton.new()
+	_slime_body_picker.edit_alpha = false
+	_slime_body_picker.custom_minimum_size = Vector2(84, 40)
+	_slime_body_picker.color_changed.connect(_on_slime_body_changed)
+	var body_popup = _slime_body_picker.get_popup()
+	if body_popup != null:
+		body_popup.theme = Win95Theme.build_theme()
+	body_row.add_child(_slime_body_picker)
+
+
+func _create_slime_file_dialog() -> void:
+	_slime_file_dialog = FileDialog.new()
+	_slime_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_slime_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_slime_file_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Images"])
+	_slime_file_dialog.size = Vector2i(900, 600)
+	_slime_file_dialog.theme = Win95Theme.build_theme()
+	_slime_file_dialog.file_selected.connect(_on_slime_file_selected)
+	add_child(_slime_file_dialog)
+
+
+func _update_slime_dialog_sprite_controls() -> void:
+	var has_sprite := false
+	if _slime_dialog_index >= 0 and _slime_dialog_index < characters.size():
+		var sprite_path := str(characters[_slime_dialog_index]["sprite"])
+		has_sprite = sprite_path != "" and texture_for(sprite_path) != null
+	_slime_sprite_blink_check.disabled = not has_sprite
+	_slime_sprite_ouch_check.disabled = not has_sprite
+	_slime_sprite_happy_check.disabled = not has_sprite
+	_slime_sprite_blink_edit.editable = has_sprite
+	_slime_sprite_ouch_edit.editable = has_sprite
+	_slime_sprite_happy_edit.editable = has_sprite
+	_slime_sprite_blink_browse.disabled = not has_sprite
+	_slime_sprite_blink_clear.disabled = not has_sprite
+	_slime_sprite_ouch_browse.disabled = not has_sprite
+	_slime_sprite_ouch_clear.disabled = not has_sprite
+	_slime_sprite_happy_browse.disabled = not has_sprite
+	_slime_sprite_happy_clear.disabled = not has_sprite
+	_slime_sprite_blink_edit.modulate = Color(1, 1, 1, 1.0 if has_sprite else 0.55)
+	_slime_sprite_ouch_edit.modulate = Color(1, 1, 1, 1.0 if has_sprite else 0.55)
+	_slime_sprite_happy_edit.modulate = Color(1, 1, 1, 1.0 if has_sprite else 0.55)
+	_refresh_slime_attachment_selector()
+
+
+func _refresh_slime_attachment_selector() -> void:
+	if _slime_attachment_selector == null or _slime_attachment_section == null:
+		return
+	var prev_visible: bool = _slime_attachment_section.visible
+	if _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		_slime_attachment_section.visible = false
+		return
+	var c: Dictionary = characters[_slime_dialog_index]
+	var path: String = str(c["sprite"])
+	var tex: Texture2D = texture_for(path) if path != "" else null
+	if tex == null:
+		_slime_attachment_section.visible = false
+	else:
+		var hat_key: String = str(c.get("hat", ""))
+		var accessory_key: String = str(c.get("accessory", ""))
+		var hat_tex: Texture2D = _hat_texture(hat_key) if hat_key != "" else null
+		var acc_tex: Texture2D = _accessory_texture(accessory_key) if accessory_key != "" else null
+		_slime_attachment_section.visible = true
+		_slime_attachment_selector.set_data(tex, hat_tex, acc_tex, float(c.get("hat_x", 0.5)), float(c.get("hat_y", 0.12)), float(c.get("accessory_x", 0.5)), float(c.get("accessory_y", 0.42)), float(c.get("hat_scale", 1.0)), float(c.get("accessory_scale", 1.0)), true)
+		var prev_loading: bool = _slime_dialog_loading
+		_slime_dialog_loading = true
+		_slime_hat_scale_slider.value = float(c.get("hat_scale", 1.0))
+		_slime_hat_scale_label.text = "%.2f x" % float(c.get("hat_scale", 1.0))
+		_slime_accessory_scale_slider.value = float(c.get("accessory_scale", 1.0))
+		_slime_accessory_scale_label.text = "%.2f x" % float(c.get("accessory_scale", 1.0))
+		_slime_dialog_loading = prev_loading
+	if prev_visible != _slime_attachment_section.visible and slime_dialog != null and slime_dialog.visible:
+		slime_dialog.size = slime_dialog.get_combined_minimum_size()
+		var vs := get_viewport_rect().size
+		slime_dialog.position.x = clampf(slime_dialog.position.x, 4.0, maxf(4.0, vs.x - slime_dialog.size.x - 4.0))
+		slime_dialog.position.y = clampf(slime_dialog.position.y, 4.0, maxf(4.0, vs.y - slime_dialog.size.y - 4.0))
+
+
+func _on_slime_attachment_changed(which: String, x: float, y: float) -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	var c: Dictionary = characters[_slime_dialog_index]
+	if which == "hat":
+		c["hat_x"] = x
+		c["hat_y"] = y
+	else:
+		c["accessory_x"] = x
+		c["accessory_y"] = y
+	queue_redraw()
+
+
+func _on_slime_attachment_finished() -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	_after_slime_dialog_edit()
+
+
+func _on_slime_hat_scale_changed(v: float) -> void:
+	_slime_hat_scale_label.text = "%.2f x" % v
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["hat_scale"] = v
+	_slime_attachment_selector.hat_scale = v
+	_slime_attachment_selector.queue_redraw()
+	_after_slime_dialog_edit()
+
+
+func _on_slime_accessory_scale_changed(v: float) -> void:
+	_slime_accessory_scale_label.text = "%.2f x" % v
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["accessory_scale"] = v
+	_slime_attachment_selector.accessory_scale = v
+	_slime_attachment_selector.queue_redraw()
+	_after_slime_dialog_edit()
+
+
+func _load_slime_dialog(index: int) -> void:
+	if index < 0 or index >= characters.size():
+		return
+	_slime_dialog_loading = true
+	var c: Dictionary = characters[index]
+	_slime_name_edit.text = str(c["name"])
+	_slime_speed_slider.value = float(c["speed"])
+	_slime_speed_label.text = "%d%%" % int(round(float(c["speed"])))
+	_slime_jump_slider.value = float(c["jump"])
+	_slime_jump_label.text = "%d%%" % int(round(float(c["jump"])))
+	_slime_scale_slider.value = float(c["scale"])
+	_slime_scale_label.text = "%.2f x" % float(c["scale"])
+	var hat_key: String = str(c.get("hat", ""))
+	var hat_idx: int = HAT_OPTIONS.find(hat_key)
+	if hat_idx < 0:
+		hat_idx = 0
+	_slime_hat_option.select(hat_idx)
+	var accessory_key: String = str(c.get("accessory", ""))
+	var accessory_idx: int = ACCESSORY_OPTIONS.find(accessory_key)
+	if accessory_idx < 0:
+		accessory_idx = 0
+	_slime_accessory_option.select(accessory_idx)
+	_slime_sprite_edit.text = str(c["sprite"])
+	_slime_sprite_blink_edit.text = str(c.get("sprite_blink", ""))
+	_slime_sprite_blink_check.button_pressed = bool(c.get("sprite_blink_on", false))
+	_slime_sprite_ouch_edit.text = str(c.get("sprite_ouch", ""))
+	_slime_sprite_ouch_check.button_pressed = bool(c.get("sprite_ouch_on", false))
+	_slime_sprite_happy_edit.text = str(c.get("sprite_happy", ""))
+	_slime_sprite_happy_check.button_pressed = bool(c.get("sprite_happy_on", false))
+	_slime_body_picker.color = c["body"]
+	_slime_dialog_loading = false
+	_update_slime_dialog_sprite_controls()
+
+
+func _open_slime_dialog(index: int, pos: Vector2) -> void:
+	if index < 0 or index >= characters.size():
+		return
+	_slime_dialog_index = index
+	if control_panel != null:
+		control_panel.select_character(index)
+	_load_slime_dialog(index)
+	slime_dialog.visible = true
+	slime_dialog.size = slime_dialog.get_combined_minimum_size()
+	var vs := get_viewport_rect().size
+	var dsize := slime_dialog.size
+	slime_dialog.position = Vector2(
+		clampf(pos.x, 4.0, maxf(4.0, vs.x - dsize.x - 4.0)),
+		clampf(pos.y, 4.0, maxf(4.0, vs.y - dsize.y - 4.0))
+	)
+
+
+func _close_slime_dialog() -> void:
+	if slime_dialog != null:
+		slime_dialog.visible = false
+	_slime_dialog_index = -1
+
+
+func sync_slime_dialog() -> void:
+	if _slime_dialog_suppress_sync:
+		return
+	if slime_dialog == null or not slime_dialog.visible or control_panel == null:
+		return
+	var idx: int = control_panel.selected_index()
+	if idx < 0 or idx >= characters.size():
+		_close_slime_dialog()
+		return
+	_slime_dialog_index = idx
+	_load_slime_dialog(idx)
+
+
+func _after_slime_dialog_edit() -> void:
+	queue_redraw()
+	save_config()
+	_update_slime_dialog_sprite_controls()
+	if control_panel != null:
+		_slime_dialog_suppress_sync = true
+		control_panel.refresh_from_stage()
+		_slime_dialog_suppress_sync = false
+
+
+func _on_slime_name_changed(text: String) -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["name"] = text
+	_after_slime_dialog_edit()
+
+
+func _on_slime_speed_changed(v: float) -> void:
+	_slime_speed_label.text = "%d%%" % int(round(v))
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["speed"] = v
+	_after_slime_dialog_edit()
+
+
+func _on_slime_jump_changed(v: float) -> void:
+	_slime_jump_label.text = "%d%%" % int(round(v))
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["jump"] = v
+	_after_slime_dialog_edit()
+
+
+func _on_slime_scale_changed(v: float) -> void:
+	_slime_scale_label.text = "%.2f x" % v
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["scale"] = v
+	_after_slime_dialog_edit()
+
+
+func _on_slime_sprite_path_changed(text: String) -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["sprite"] = text
+	_after_slime_dialog_edit()
+
+
+func _on_slime_sprite_variant_changed(text: String, key: String) -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index][key] = text
+	_after_slime_dialog_edit()
+
+
+func _on_slime_sprite_blink_toggled(pressed: bool) -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["sprite_blink_on"] = pressed
+	_after_slime_dialog_edit()
+
+
+func _on_slime_sprite_ouch_toggled(pressed: bool) -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["sprite_ouch_on"] = pressed
+	_after_slime_dialog_edit()
+
+
+func _on_slime_sprite_happy_toggled(pressed: bool) -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["sprite_happy_on"] = pressed
+	_after_slime_dialog_edit()
+
+
+func _on_slime_hat_selected(idx: int) -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	if idx < 0 or idx >= HAT_OPTIONS.size():
+		return
+	characters[_slime_dialog_index]["hat"] = HAT_OPTIONS[idx]
+	_after_slime_dialog_edit()
+
+
+func _on_slime_accessory_selected(idx: int) -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	if idx < 0 or idx >= ACCESSORY_OPTIONS.size():
+		return
+	characters[_slime_dialog_index]["accessory"] = ACCESSORY_OPTIONS[idx]
+	_after_slime_dialog_edit()
+
+
+func _on_slime_body_changed(color: Color) -> void:
+	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index]["body"] = color
+	_after_slime_dialog_edit()
+
+
+func _on_slime_browse(key: String) -> void:
+	if _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	_slime_file_target = key
+	var titles := {
+		"sprite": "Choose a character image",
+		"sprite_blink": "Choose a blink image",
+		"sprite_ouch": "Choose an ouch image",
+		"sprite_happy": "Choose a happy image",
+	}
+	_slime_file_dialog.title = str(titles.get(key, "Choose a character image"))
+	var cur := str(characters[_slime_dialog_index].get(key, ""))
+	if cur != "" and FileAccess.file_exists(cur):
+		_slime_file_dialog.current_path = cur
+	_slime_file_dialog.popup_centered()
+
+
+func _on_slime_file_selected(path: String) -> void:
+	_set_slime_sprite_variant(_slime_file_target, path)
+
+
+func _set_slime_sprite_variant(key: String, path: String) -> void:
+	if _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
+		return
+	characters[_slime_dialog_index][key] = path
+	_slime_dialog_loading = true
+	if key == "sprite":
+		_slime_sprite_edit.text = path
+	elif key == "sprite_blink":
+		_slime_sprite_blink_edit.text = path
+	elif key == "sprite_ouch":
+		_slime_sprite_ouch_edit.text = path
+	elif key == "sprite_happy":
+		_slime_sprite_happy_edit.text = path
+	_slime_dialog_loading = false
+	_after_slime_dialog_edit()
+
+
+# ---------------------------------------------------------------------------
+# Balls
+# ---------------------------------------------------------------------------
+
+func spawn_box(pos: Vector2) -> void:
+	var w: float = BOX_WIDTH
+	var h: float = BOX_HEIGHT
+	var width := _stage_width()
+	var bx := clampf(pos.x, w * 0.5, maxf(w * 0.5, width - w * 0.5))
+	boxes.append({
+		"x": bx,
+		"y": 0.0,
+		"w": w,
+		"h": h,
+	})
+
+
+func spawn_ball(pos: Vector2) -> void:
+	var ground_y := _ground_y()
+	var r := BALL_RADIUS
+	var width := _stage_width()
+	var bx := clampf(pos.x, r, maxf(r, width - r))
+	var cy := clampf(ground_y - pos.y, r, maxf(r, ground_y - r))
+	balls.append({
+		"x": bx,
+		"y": cy,
+		"vx": 0.0,
+		"vy": 0.0,
+		"r": r,
+		"scale": 1.0,
+		"gravity": 1.0,
+		"bounce": 0.55,
+		"friction": 1.6,
+		"color": BALL_COLORS[rng.randi() % BALL_COLORS.size()],
+	})
+
+
+func _update_balls(delta: float) -> void:
+	if balls.is_empty():
+		return
+	var width := _stage_width()
+	var ground_y := _ground_y()
+	for bi in balls.size():
+		var ball: Dictionary = balls[bi]
+		var is_dragged: bool = bi == drag_ball_index
+		var r: float = float(ball["r"])
+		var prev_ball_x: float = float(ball["x"])
+		var prev_ball_y: float = float(ball["y"])
+		if is_dragged:
+			var mouse := get_local_mouse_position()
+			var target_x: float = clampf(mouse.x + drag_offset.x, r, maxf(r, width - r))
+			var target_y: float = clampf(ground_y - (mouse.y + drag_offset.y), r, maxf(r, ground_y - r))
+			var desired_vx: float = clampf((target_x - float(ball["x"])) * DRAG_FOLLOW, -DRAG_MAX_SPEED, DRAG_MAX_SPEED)
+			var desired_vy: float = clampf((target_y - float(ball["y"])) * DRAG_FOLLOW, -DRAG_MAX_SPEED, DRAG_MAX_SPEED)
+			var rate: float = 1.0 - exp(-DRAG_RESPONSE * delta)
+			ball["vx"] = lerpf(float(ball["vx"]), desired_vx, rate)
+			ball["vy"] = lerpf(float(ball["vy"]), desired_vy, rate)
+		else:
+			ball["vy"] = float(ball["vy"]) - GRAVITY * float(ball["gravity"]) * delta
+		ball["x"] = float(ball["x"]) + float(ball["vx"]) * delta
+		ball["y"] = float(ball["y"]) + float(ball["vy"]) * delta
+		if float(ball["x"]) < r:
+			ball["x"] = r
+			if float(ball["vx"]) < 0.0:
+				ball["vx"] = -float(ball["vx"]) * float(ball["bounce"])
+		elif float(ball["x"]) > width - r:
+			ball["x"] = width - r
+			if float(ball["vx"]) > 0.0:
+				ball["vx"] = -float(ball["vx"]) * float(ball["bounce"])
+		if float(ball["y"]) < r:
+			ball["y"] = r
+			if float(ball["vy"]) < 0.0:
+				ball["vy"] = -float(ball["vy"]) * float(ball["bounce"])
+				if float(ball["vy"]) < 30.0:
+					ball["vy"] = 0.0
+			ball["vx"] = float(ball["vx"]) * maxf(0.0, 1.0 - float(ball["friction"]) * delta)
+			if absf(float(ball["vx"])) < 2.0:
+				ball["vx"] = 0.0
+		for box in boxes:
+			var bx_left: float = float(box["x"]) - float(box["w"]) * 0.5
+			var bx_right: float = float(box["x"]) + float(box["w"]) * 0.5
+			var by_bottom: float = float(box["y"])
+			var by_top: float = float(box["y"]) + float(box["h"])
+			var over_x_ball: bool = float(ball["x"]) + r * 0.7 > bx_left and float(ball["x"]) - r * 0.7 < bx_right
+			if prev_ball_y >= by_top + r - 1.0 and float(ball["y"]) < by_top + r and over_x_ball:
+				ball["y"] = by_top + r
+				if float(ball["vy"]) < 0.0:
+					ball["vy"] = -float(ball["vy"]) * float(ball["bounce"])
+					if float(ball["vy"]) < 30.0:
+						ball["vy"] = 0.0
+				ball["vx"] = float(ball["vx"]) * maxf(0.0, 1.0 - float(ball["friction"]) * delta)
+				continue
+			if over_x_ball and prev_ball_y <= by_bottom - r + 1.0 and float(ball["y"]) > by_bottom - r:
+				ball["y"] = by_bottom - r
+				if float(ball["vy"]) > 0.0:
+					ball["vy"] = -float(ball["vy"]) * float(ball["bounce"])
+				continue
+			var vertical_overlap_ball: bool = float(ball["y"]) + r * 0.7 > by_bottom and float(ball["y"]) - r * 0.7 < by_top
+			if vertical_overlap_ball:
+				if prev_ball_x <= bx_left - r and float(ball["x"]) > bx_left - r:
+					ball["x"] = bx_left - r
+					if float(ball["vx"]) > 0.0:
+						ball["vx"] = -float(ball["vx"]) * float(ball["bounce"])
+					continue
+				if prev_ball_x >= bx_right + r and float(ball["x"]) < bx_right + r:
+					ball["x"] = bx_right + r
+					if float(ball["vx"]) < 0.0:
+						ball["vx"] = -float(ball["vx"]) * float(ball["bounce"])
+					continue
+			var closest_x: float = clampf(float(ball["x"]), bx_left, bx_right)
+			var closest_y: float = clampf(float(ball["y"]), by_bottom, by_top)
+			var bdx: float = float(ball["x"]) - closest_x
+			var bdy: float = float(ball["y"]) - closest_y
+			var bdist: float = sqrt(bdx * bdx + bdy * bdy)
+			if bdist < r:
+				var bnx: float = 0.0
+				var bny: float = 1.0
+				if bdist > 0.001:
+					bnx = bdx / bdist
+					bny = bdy / bdist
+				ball["x"] = float(ball["x"]) + bnx * (r - bdist)
+				ball["y"] = float(ball["y"]) + bny * (r - bdist)
+				var bvn: float = float(ball["vx"]) * bnx + float(ball["vy"]) * bny
+				if bvn < 0.0:
+					var bimp: float = -(1.0 + float(ball["bounce"])) * bvn
+					ball["vx"] = float(ball["vx"]) + bimp * bnx
+					ball["vy"] = float(ball["vy"]) + bimp * bny
+				if bny > 0.7:
+					ball["vx"] = float(ball["vx"]) * maxf(0.0, 1.0 - float(ball["friction"]) * delta)
+		for c in characters:
+			var sw: float = _character_width(c)
+			var sh: float = _character_height(c)
+			var sr: float = maxf(sw, sh) * 0.38
+			var scx: float = float(c["x"])
+			var scy: float = float(c["y"]) + sh * 0.45
+			var dx: float = float(ball["x"]) - scx
+			var dy: float = float(ball["y"]) - scy
+			var dist: float = sqrt(dx * dx + dy * dy)
+			var min_d: float = sr + r
+			if dist < min_d and dist > 0.001:
+				var nx: float = dx / dist
+				var ny: float = dy / dist
+				ball["x"] = float(ball["x"]) + nx * (min_d - dist)
+				ball["y"] = float(ball["y"]) + ny * (min_d - dist)
+				var slime_vx: float = float(c["vx"]) if float(c["y"]) > 0.0 else 0.0
+				var slime_vy: float = float(c["vy"]) if float(c["y"]) > 0.0 else 0.0
+				var rvx: float = float(ball["vx"]) - slime_vx
+				var rvy: float = float(ball["vy"]) - slime_vy
+				var vn: float = rvx * nx + rvy * ny
+				if vn < 0.0:
+					var impulse: float = -(1.0 + 0.55) * vn
+					ball["vx"] = float(ball["vx"]) + impulse * nx
+					ball["vy"] = float(ball["vy"]) + impulse * ny
+					_trigger_ouch(c, -vn)
+				if float(ball["y"]) < r:
+					ball["y"] = r
+		if float(ball["y"]) > ground_y - r:
+			ball["y"] = ground_y - r
+			if float(ball["vy"]) > 0.0:
+				ball["vy"] = -float(ball["vy"]) * float(ball["bounce"])
+	for i in balls.size():
+		for j in range(i + 1, balls.size()):
+			var a: Dictionary = balls[i]
+			var b: Dictionary = balls[j]
+			var dx: float = float(b["x"]) - float(a["x"])
+			var dy: float = float(b["y"]) - float(a["y"])
+			var dist: float = sqrt(dx * dx + dy * dy)
+			var min_d: float = float(a["r"]) + float(b["r"])
+			if dist < min_d and dist > 0.001:
+				var nx: float = dx / dist
+				var ny: float = dy / dist
+				var overlap: float = min_d - dist
+				a["x"] = float(a["x"]) - nx * overlap * 0.5
+				a["y"] = float(a["y"]) - ny * overlap * 0.5
+				b["x"] = float(b["x"]) + nx * overlap * 0.5
+				b["y"] = float(b["y"]) + ny * overlap * 0.5
+				var rvx: float = float(b["vx"]) - float(a["vx"])
+				var rvy: float = float(b["vy"]) - float(a["vy"])
+				var vn: float = rvx * nx + rvy * ny
+				if vn < 0.0:
+					var impulse2: float = -(1.0 + 0.7) * vn * 0.5
+					a["vx"] = float(a["vx"]) - impulse2 * nx
+					a["vy"] = float(a["vy"]) - impulse2 * ny
+					b["vx"] = float(b["vx"]) + impulse2 * nx
+					b["vy"] = float(b["vy"]) + impulse2 * ny
+
+
+# ---------------------------------------------------------------------------
+# Overlay events (announcements, speech bubbles, emotes)
+# ---------------------------------------------------------------------------
+
+func _character_index_of(c: Dictionary) -> int:
+	for i in characters.size():
+		if is_same(characters[i], c):
+			return i
+	return -1
+
+
+func _resolve_character_index(target: Variant) -> int:
+	if target is int:
+		var idx: int = target
+		if idx >= 0 and idx < characters.size():
+			return idx
+		return -1
+	if target is Dictionary:
+		return _character_index_of(target)
+	return -1
+
+
+func _make_char_overlay(index: int, text: String, texture: Texture2D, duration: float, opts: Dictionary) -> Dictionary:
+	return {
+		"kind": "char",
+		"char_index": index,
+		"text": text,
+		"texture": texture,
+		"age": 0.0,
+		"life": maxf(0.1, duration),
+		"rise": float(opts.get("rise", 24.0)),
+		"font_size": int(opts.get("font_size", 22)),
+		"color": opts.get("color", Color(0.0, 0.0, 0.0)),
+		"bubble": bool(opts.get("bubble", true)),
+		"bubble_scale": float(opts.get("bubble_scale", speech_bubble_scale)),
+		"image_height": float(opts.get("image_height", 32.0)),
+		"offset": opts.get("offset", Vector2(0.0, -4.0)),
+	}
+
+
+func speak(target: Variant, text: String, duration: float = 1.6, opts: Dictionary = {}) -> void:
+	var index: int = _resolve_character_index(target)
+	if index < 0 or text.strip_edges() == "":
+		return
+	overlay_events.append(_make_char_overlay(index, text, null, duration, opts))
+
+
+func emote(target: Variant, image: Variant, duration: float = 1.4, opts: Dictionary = {}) -> void:
+	var index: int = _resolve_character_index(target)
+	if index < 0:
+		return
+	var tex: Texture2D = null
+	if image is Texture2D:
+		tex = image
+	elif image is String:
+		tex = texture_for(str(image))
+	if tex == null:
+		return
+	overlay_events.append(_make_char_overlay(index, "", tex, duration, opts))
+
+
+func _make_announce_overlay(text: String, duration: float, opts: Dictionary) -> Dictionary:
+	return {
+		"kind": "announce",
+		"text": text,
+		"age": 0.0,
+		"life": maxf(0.1, duration),
+		"rise": float(opts.get("rise", 22.0)),
+		"font_size": int(opts.get("font_size", 46)),
+		"color": opts.get("color", Color(1.0, 1.0, 1.0)),
+		"anchor": opts.get("anchor", Vector2(get_viewport_rect().size.x * 0.5, 130.0)),
+	}
+
+
+func announce(text: String, duration: float = 2.6, opts: Dictionary = {}) -> void:
+	if text.strip_edges() == "":
+		return
+	var ev: Dictionary = _make_announce_overlay(text, duration, opts)
+	var active := false
+	for e in overlay_events:
+		if str(e["kind"]) == "announce":
+			active = true
+			break
+	if active:
+		announce_queue.append(ev)
+	else:
+		overlay_events.append(ev)
+
+
+func _update_party_mode(delta: float) -> void:
+	if not party_mode_active:
+		return
+	party_time += delta
+	var size := get_viewport_rect().size
+	party_confetti_acc += delta * PARTY_CONFETTI_RATE
+	while party_confetti_acc >= 1.0 and party_confetti.size() < PARTY_CONFETTI_MAX:
+		party_confetti_acc -= 1.0
+		party_confetti.append({
+			"x": rng.randf_range(-10.0, size.x + 10.0),
+			"y": rng.randf_range(-40.0, -8.0),
+			"vy": rng.randf_range(65.0, 145.0),
+			"vx": rng.randf_range(-25.0, 25.0),
+			"size": rng.randf_range(5.0, 10.0),
+			"rot": rng.randf_range(0.0, TAU),
+			"spin": rng.randf_range(-4.0, 4.0),
+			"phase": rng.randf_range(0.0, TAU),
+			"color": PARTY_CONFETTI_COLORS[rng.randi() % PARTY_CONFETTI_COLORS.size()],
+		})
+	if party_confetti.size() >= PARTY_CONFETTI_MAX:
+		party_confetti_acc = 0.0
+	for i in range(party_confetti.size() - 1, -1, -1):
+		var p: Dictionary = party_confetti[i]
+		p["x"] = float(p["x"]) + (float(p["vx"]) + sin(party_time * 2.4 + float(p["phase"])) * 18.0) * delta
+		p["y"] = float(p["y"]) + float(p["vy"]) * delta
+		p["rot"] = float(p["rot"]) + float(p["spin"]) * delta
+		if float(p["y"]) > size.y + 30.0:
+			party_confetti.remove_at(i)
+
+
+func _draw_party_lights(size: Vector2) -> void:
+	var count := PARTY_LIGHT_COLORS.size()
+	for i in count:
+		var col: Color = PARTY_LIGHT_COLORS[i]
+		var sx: float = size.x * (float(i) + 0.5) / float(count)
+		var sway: float = sin(party_time * 0.9 + float(i) * 1.3) * 55.0
+		var bx: float = sx + sway
+		var bottom_y: float = size.y + 10.0
+		var bottom_half: float = 95.0 + 20.0 * sin(float(i) * 1.9 + 0.8)
+		var top_half := 7.0
+		var beam := PackedVector2Array([
+			Vector2(sx - top_half, 0.0),
+			Vector2(sx + top_half, 0.0),
+			Vector2(bx + bottom_half, bottom_y),
+			Vector2(bx - bottom_half, bottom_y),
+		])
+		draw_colored_polygon(beam, Color(col.r, col.g, col.b, 0.85))
+		var core := PackedVector2Array([
+			Vector2(sx - top_half * 0.45, 0.0),
+			Vector2(sx + top_half * 0.45, 0.0),
+			Vector2(bx + bottom_half * 0.38, bottom_y),
+			Vector2(bx - bottom_half * 0.38, bottom_y),
+		])
+		draw_colored_polygon(core, Color(1.0, 1.0, 1.0, 0.22))
+		draw_rect(Rect2(sx - 11.0, 0.0, 22.0, 7.0), Color("24242a"), true)
+		draw_circle(Vector2(sx, 6.0), 4.0, col, true, -1.0, true)
+
+
+func _draw_party_confetti() -> void:
+	for p in party_confetti:
+		var sz: float = float(p["size"])
+		var flip: float = 0.35 + 0.65 * absf(sin(party_time * 4.0 + float(p["phase"])))
+		draw_set_transform(Vector2(float(p["x"]), float(p["y"])), float(p["rot"]), Vector2(1.0, flip))
+		draw_rect(Rect2(-sz * 0.5, -sz * 0.5, sz, sz), p["color"], true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _update_overlays(delta: float) -> void:
+	for ev in overlay_events:
+		ev["age"] = float(ev["age"]) + delta
+	for i in range(overlay_events.size() - 1, -1, -1):
+		if float(overlay_events[i]["age"]) >= float(overlay_events[i]["life"]):
+			overlay_events.remove_at(i)
+	var active_announce := false
+	for ev in overlay_events:
+		if str(ev["kind"]) == "announce":
+			active_announce = true
+			break
+	if not active_announce and not announce_queue.is_empty():
+		overlay_events.append(announce_queue.pop_front())
+
+
+func _overlay_alpha(ev: Dictionary) -> float:
+	var age: float = float(ev["age"])
+	var life: float = float(ev["life"])
+	if life <= 0.0:
+		return 0.0
+	var fade_in: float = clampf(age / minf(0.12, life * 0.4), 0.0, 1.0)
+	var fade_out: float = clampf((life - age) / minf(0.35, life * 0.5), 0.0, 1.0)
+	return minf(fade_in, fade_out)
+
+
+func _draw_announce_overlay(ev: Dictionary, rise: float, a: float) -> void:
+	var text: String = str(ev["text"])
+	if text == "":
+		return
+	var fs: int = int(ev["font_size"])
+	var ts: Vector2 = tag_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var anchor: Vector2 = ev["anchor"]
+	var pos := Vector2(anchor.x - ts.x * 0.5, anchor.y - rise)
+	var col: Color = ev["color"]
+	draw_string_outline(tag_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(4, int(fs * 0.13)), Color(0.0, 0.0, 0.0, a))
+	draw_string(tag_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col.r, col.g, col.b, a))
+
+
+func _draw_speech_bubble(font: Font, ax: float, ay: float, text: String, ts: Vector2, fs: int, a: float, bubble_scale: float) -> void:
+	var pad_x: float = 9.0 * bubble_scale
+	var pad_y: float = 5.0 * bubble_scale
+	var tail_half: float = 6.0 * bubble_scale
+	var tail_len: float = 6.0 * bubble_scale
+	var bw: float = ts.x + pad_x * 2.0
+	var bh: float = ts.y + pad_y * 2.0
+	var bx: float = ax - bw * 0.5
+	var by: float = ay - bh - tail_len
+	var white := Color(1.0, 1.0, 1.0, a)
+	var black := Color(0.0, 0.0, 0.0, a)
+	draw_rect(Rect2(bx, by, bw, bh), white, true)
+	var ty: float = by + bh
+	var tail := PackedVector2Array([Vector2(ax - tail_half, ty), Vector2(ax + tail_half, ty), Vector2(ax, ty + tail_len)])
+	draw_colored_polygon(tail, white)
+	var outline := PackedVector2Array([
+		Vector2(bx, by),
+		Vector2(bx + bw, by),
+		Vector2(bx + bw, ty),
+		Vector2(ax + tail_half, ty),
+		Vector2(ax, ty + tail_len),
+		Vector2(ax - tail_half, ty),
+		Vector2(bx, ty),
+		Vector2(bx, by),
+	])
+	draw_polyline(outline, black, 1.0, true)
+	var text_pos := Vector2(bx + pad_x, by + pad_y + ts.y * 0.82)
+	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, black)
+
+
+func _character_overlay_top(c: Dictionary, sprite_top: float) -> float:
+	if not show_tags:
+		return sprite_top
+	var nm: String = str(c["name"])
+	if nm == "":
+		return sprite_top
+	var fs: int = int(round(26.0 * tag_scale))
+	var tag_size: Vector2 = tag_font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	return sprite_top - 16.0 * tag_scale - tag_size.y - 2.0
+
+
+func _draw_overlays(tops_by_index: Array[float]) -> void:
+	if overlay_events.is_empty():
+		return
+	var stack: Dictionary = {}
+	for ev in overlay_events:
+		var a: float = _overlay_alpha(ev)
+		if a <= 0.0:
+			continue
+		var t: float = clampf(float(ev["age"]) / float(ev["life"]), 0.0, 1.0)
+		var rise: float = float(ev["rise"]) * (1.0 - pow(1.0 - t, 2.0))
+		if str(ev["kind"]) == "announce":
+			_draw_announce_overlay(ev, rise, a)
+			continue
+		var idx: int = int(ev["char_index"])
+		if idx < 0 or idx >= characters.size() or idx >= tops_by_index.size():
+			continue
+		var c: Dictionary = characters[idx]
+		var offset: Vector2 = ev["offset"]
+		var ax: float = float(c["x"]) + offset.x
+		var base_top: float = _character_overlay_top(c, tops_by_index[idx])
+		var extra: float = float(stack.get(idx, 0.0))
+		var ay: float = base_top + offset.y - rise - extra
+		var event_h: float = 0.0
+		if ev["texture"] != null:
+			var tex: Texture2D = ev["texture"]
+			var ih: float = float(ev["image_height"])
+			var iw: float = ih * float(tex.get_width()) / float(tex.get_height())
+			draw_texture_rect(tex, Rect2(ax - iw * 0.5, ay - ih, iw, ih), false, Color(1.0, 1.0, 1.0, a))
+			event_h = ih
+		else:
+			var text: String = str(ev["text"])
+			if text == "":
+				continue
+			var font: Font = speech_font if speech_font != null else tag_font
+			var bubble: bool = bool(ev["bubble"])
+			var bubble_scale: float = float(ev.get("bubble_scale", 1.0)) if bubble else 1.0
+			var fs: int = int(ev["font_size"])
+			if bubble:
+				fs = maxi(6, int(round(float(fs) * bubble_scale)))
+			var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+			if bubble:
+				_draw_speech_bubble(font, ax, ay, text, ts, fs, a, bubble_scale)
+				event_h = ts.y + 10.0 * bubble_scale + 6.0 * bubble_scale
+			else:
+				var col: Color = ev["color"]
+				var pos := Vector2(ax - ts.x * 0.5, ay)
+				draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.0, 0.0, 0.0, a))
+				draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col.r, col.g, col.b, a))
+				event_h = ts.y
+		stack[idx] = extra + event_h + 6.0
+
+
+# ---------------------------------------------------------------------------
+# Drawing
+# ---------------------------------------------------------------------------
+
+func _draw() -> void:
+	var size := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, size), key_color, true)
+	if party_mode_active:
+		_draw_party_lights(size)
+	var ground_y := size.y - 26.0
+	for box in boxes:
+		_draw_box(box, ground_y)
+	var sorted_indices: Array[int] = []
+	for i in characters.size():
+		sorted_indices.append(i)
+	sorted_indices.sort_custom(func(a, b): return float(characters[a]["scale"]) < float(characters[b]["scale"]))
+	for i in sorted_indices:
+		_draw_shadow(characters[i], ground_y)
+	for b in balls:
+		_draw_ball_shadow(b, ground_y)
+	var tops_by_index: Array[float] = []
+	tops_by_index.resize(characters.size())
+	for i in sorted_indices:
+		tops_by_index[i] = _draw_character(characters[i], ground_y)
+	for b in balls:
+		_draw_ball(b, ground_y)
+	if show_tags:
+		for i in sorted_indices:
+			var c: Dictionary = characters[i]
+			_draw_name_tag(c, float(c["x"]), tops_by_index[i], tag_scale)
+	_draw_overlays(tops_by_index)
+	if party_mode_active:
+		_draw_party_confetti()
+
+
+func texture_for(path: String) -> Texture2D:
+	if path == "" or not FileAccess.file_exists(path):
+		return null
+	if _textures.has(path):
+		return _textures[path]
+	var img := Image.new()
+	if img.load(path) != OK:
+		return null
+	var tex := ImageTexture.create_from_image(img)
+	_textures[path] = tex
+	return tex
+
+
+func _slime_pixel_size(s: float) -> float:
+	return maxf(3.0, round(SLIME_PIXEL * s))
+
+
+func _hat_texture(kind: String) -> Texture2D:
+	if _hat_textures.has(kind):
+		return _hat_textures[kind]
+	var rows: Array[String] = []
+	if kind == "santa":
+		rows = SANTA_ROWS
+	elif kind == "crown":
+		rows = CROWN_ROWS
+	elif kind == "gibus":
+		rows = GIBUS_ROWS
+	else:
+		return null
+	if rows.is_empty():
+		return null
+	var img := Image.create(16, rows.size(), false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in 16:
+			var ch := row.substr(x, 1)
+			var col := Color(0, 0, 0, 0)
+			match ch:
+				"R":
+					col = Color("d62828")
+				"W":
+					col = Color("ffffff")
+				"G":
+					col = Color("ffd23f")
+				"J":
+					col = Color("ff5d73")
+				"K":
+					col = Color("2e2a38")
+				"H":
+					col = Color("4d475a")
+				"B":
+					col = Color("8a8696")
+				"D":
+					if kind == "crown":
+						col = Color("b8860b")
+					elif kind == "gibus":
+						col = Color("1e1b26")
+					else:
+						col = Color("9d1f24")
+				_:
+					continue
+			img.set_pixel(x, y, col)
+	var tex := ImageTexture.create_from_image(img)
+	_hat_textures[kind] = tex
+	return tex
+
+
+func _draw_hat(kind: String, center_x: float, slime_top: float, s: float, dir: float, sx: float, sy: float) -> float:
+	var tex: Texture2D = _hat_texture(kind)
+	if tex == null:
+		return slime_top
+	var px := _slime_pixel_size(s)
+	var drop := 3.0
+	if kind == "crown":
+		drop = 4.0
+	elif kind == "gibus":
+		drop = 5.0
+	var anchor_y: float = slime_top + drop * px * sy
+	var w: float = tex.get_width() * px * sx
+	var h: float = tex.get_height() * px * sy
+	draw_set_transform(Vector2(center_x, anchor_y), 0.0, Vector2(dir, 1.0))
+	draw_texture_rect(tex, Rect2(-w * 0.5, -h, w, h), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return anchor_y - h
+
+
+func _accessory_texture(kind: String) -> Texture2D:
+	if _accessory_textures.has(kind):
+		return _accessory_textures[kind]
+	var rows: Array[String] = []
+	if kind == "sunglasses":
+		rows = SUNGLASSES_ROWS
+	else:
+		return null
+	if rows.is_empty():
+		return null
+	var img := Image.create(SLIME_W, rows.size(), false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in SLIME_W:
+			var ch := row.substr(x, 1)
+			var col := Color(0, 0, 0, 0)
+			match ch:
+				"K":
+					col = Color("15151d")
+				"S":
+					col = Color("6d6d7e")
+				_:
+					continue
+			img.set_pixel(x, y, col)
+	var tex := ImageTexture.create_from_image(img)
+	_accessory_textures[kind] = tex
+	return tex
+
+
+func _draw_accessory(kind: String, center_x: float, foot_y: float, s: float, dir: float, sx: float, sy: float) -> void:
+	var tex: Texture2D = _accessory_texture(kind)
+	if tex == null:
+		return
+	var px := _slime_pixel_size(s)
+	var w: float = tex.get_width() * px * sx
+	var h: float = tex.get_height() * px * sy
+	var slime_h: float = SLIME_H * px
+	var top_offset: float = -slime_h * sy + 4.0 * px * sy
+	draw_set_transform(Vector2(center_x, foot_y), 0.0, Vector2(dir, 1.0))
+	draw_texture_rect(tex, Rect2(-w * 0.5, top_offset, w, h), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_hat_at(kind: String, anchor_x: float, anchor_y: float, s: float, dir: float, sx: float, sy: float, size_scale: float = 1.0) -> float:
+	var tex: Texture2D = _hat_texture(kind)
+	if tex == null:
+		return anchor_y
+	var px := _slime_pixel_size(s)
+	var w: float = tex.get_width() * px * sx * size_scale
+	var h: float = tex.get_height() * px * sy * size_scale
+	draw_set_transform(Vector2(anchor_x, anchor_y), 0.0, Vector2(dir, 1.0))
+	draw_texture_rect(tex, Rect2(-w * 0.5, -h, w, h), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return anchor_y - h
+
+
+func _draw_accessory_at(kind: String, anchor_x: float, anchor_y: float, s: float, dir: float, sx: float, sy: float, size_scale: float = 1.0) -> void:
+	var tex: Texture2D = _accessory_texture(kind)
+	if tex == null:
+		return
+	var px := _slime_pixel_size(s)
+	var w: float = tex.get_width() * px * sx * size_scale
+	var h: float = tex.get_height() * px * sy * size_scale
+	draw_set_transform(Vector2(anchor_x, anchor_y), 0.0, Vector2(dir, 1.0))
+	draw_texture_rect(tex, Rect2(-w * 0.5, -h * 0.5, w, h), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _slime_texture(body: Color, blink: bool, ouch: bool = false, happy: bool = false) -> Texture2D:
+	var eye := Color(0, 0, 0)
+	var mode := "open"
+	if ouch:
+		mode = "ouch"
+	elif happy:
+		mode = "happy"
+	elif blink:
+		mode = "blink"
+	var key := "%s|%s" % [body.to_html(false), mode]
+	if _slime_textures.has(key):
+		return _slime_textures[key]
+	var img := Image.create(SLIME_W, SLIME_H, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var shade := body.darkened(0.30)
+	var hi := body.lightened(0.62)
+	var white := Color(1, 1, 1, 1)
+	var blush := Color("ff9bb3")
+	var mouth := eye.darkened(0.05)
+	for y in SLIME_H:
+		var row: String = SLIME_ROWS[y]
+		for x in SLIME_W:
+			var ch := row.substr(x, 1)
+			var col := Color(0, 0, 0, 0)
+			match ch:
+				"B":
+					col = body
+				"D":
+					col = shade
+				"H":
+					col = hi
+				"E":
+					col = eye
+				"W":
+					col = white
+				"P":
+					col = blush
+				"M":
+					col = mouth
+				_:
+					continue
+			img.set_pixel(x, y, col)
+	if ouch:
+		for rx in [4, 10]:
+			for yy in range(5, 8):
+				for xx in range(rx, rx + 2):
+					img.set_pixel(xx, yy, body)
+		# > . < pinched eyes
+		img.set_pixel(4, 5, eye)
+		img.set_pixel(5, 6, eye)
+		img.set_pixel(4, 7, eye)
+		img.set_pixel(11, 5, eye)
+		img.set_pixel(10, 6, eye)
+		img.set_pixel(11, 7, eye)
+	elif happy:
+		for yy in range(5, 8):
+			for xx in range(3, 6):
+				img.set_pixel(xx, yy, body)
+			for xx in range(10, 13):
+				img.set_pixel(xx, yy, body)
+		# ^ . ^ happy eyes
+		img.set_pixel(4, 5, eye)
+		img.set_pixel(3, 6, eye)
+		img.set_pixel(5, 6, eye)
+		img.set_pixel(11, 5, eye)
+		img.set_pixel(10, 6, eye)
+		img.set_pixel(12, 6, eye)
+	elif blink:
+		for rx in [4, 10]:
+			for yy in range(5, 8):
+				for xx in range(rx, rx + 2):
+					img.set_pixel(xx, yy, body)
+			img.set_pixel(rx, 6, eye)
+			img.set_pixel(rx + 1, 6, eye)
+	var tex := ImageTexture.create_from_image(img)
+	_slime_textures[key] = tex
+	return tex
+
+
+func _character_width(c: Dictionary) -> float:
+	var tex: Texture2D = texture_for(str(c["sprite"]))
+	if tex != null:
+		var h: float = 112.0 * float(c["scale"])
+		return h * float(tex.get_width()) / float(tex.get_height())
+	return SLIME_W * _slime_pixel_size(float(c["scale"]))
+
+
+func _character_height(c: Dictionary) -> float:
+	if texture_for(str(c["sprite"])) != null:
+		return 112.0 * float(c["scale"])
+	return SLIME_H * _slime_pixel_size(float(c["scale"]))
+
+
+func _draw_shadow(c: Dictionary, ground_y: float) -> void:
+	var w := _character_width(c)
+	var surface: float = _surface_height_at(float(c["x"]), w * 0.25, float(c["y"]))
+	var k := clampf(1.0 - maxf(0.0, float(c["y"]) - surface) / get_viewport_rect().size.y, 0.45, 1.0)
+	draw_set_transform(Vector2(float(c["x"]), ground_y - surface + 3.0), 0.0, Vector2(1.0, 0.30))
+	draw_circle(Vector2.ZERO, w * 0.32 * k, Color(0.10, 0.11, 0.12), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_ball_shadow(b: Dictionary, ground_y: float) -> void:
+	var r: float = float(b["r"])
+	var surface: float = _surface_height_at(float(b["x"]), r * 0.5, float(b["y"]) - r)
+	var k: float = clampf(1.0 - maxf(0.0, float(b["y"]) - r - surface) / maxf(1.0, ground_y), 0.45, 1.0)
+	draw_set_transform(Vector2(float(b["x"]), ground_y - surface + 3.0), 0.0, Vector2(1.0, 0.30))
+	draw_circle(Vector2.ZERO, r * 0.9 * k, Color(0.10, 0.11, 0.12), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_box(box: Dictionary, ground_y: float) -> void:
+	var w: float = float(box["w"])
+	var h: float = float(box["h"])
+	var left: float = float(box["x"]) - w * 0.5
+	var top: float = ground_y - (float(box["y"]) + h)
+	var rect := Rect2(left, top, w, h)
+	draw_rect(rect, Color("9a9a9a"), true)
+	draw_rect(rect, Color("5a5a5a"), false, 2.0)
+	draw_line(Vector2(left + 2.0, top + 2.0), Vector2(left + w - 2.0, top + 2.0), Color("c8c8c8"), 1.5)
+
+
+func _draw_ball(b: Dictionary, ground_y: float) -> void:
+	var r: float = float(b["r"])
+	var pos := Vector2(float(b["x"]), ground_y - float(b["y"]))
+	var col: Color = b["color"]
+	draw_circle(pos, r, col, true, -1.0, true)
+	draw_arc(pos, r - 1.0, 0.0, TAU, 32, col.darkened(0.45), 2.0, true)
+	draw_circle(pos + Vector2(-r * 0.32, -r * 0.32), r * 0.26, Color(1, 1, 1, 0.9), true, -1.0, true)
+
+
+func _draw_character(c: Dictionary, ground_y: float) -> float:
+	var s: float = float(c["scale"])
+	var dir: float = float(c["dir"])
+	var x: float = float(c["x"])
+	var height: float = float(c["y"])
+	var sx := 1.0
+	var sy := 1.0
+	var squash_t: float = clampf(float(c["squash"]) / SQUASH_TIME, 0.0, 1.0)
+	if squash_t > 0.0:
+		sy = 1.0 - 0.24 * squash_t
+		sx = 1.0 + 0.22 * squash_t
+	elif height > 0.0:
+		sy = 1.0 + clampf(float(c["vy"]) * 0.00016, -0.06, 0.12)
+		sx = 1.0 - (sy - 1.0) * 0.4
+	else:
+		sy = 1.0 + 0.02 * sin(float(c["phase"]))
+	var tex: Texture2D = texture_for(str(c["sprite"]))
+	var top_y := ground_y
+	if tex != null:
+		var ouch: bool = exit_hover or float(c["ouch_left"]) > 0.0
+		var happy: bool = float(c["happy_left"]) > 0.0 and not ouch
+		var blink: bool = float(c["blink_left"]) > 0.0 and not ouch and not happy
+		if ouch and bool(c.get("sprite_ouch_on", false)):
+			var ouch_tex: Texture2D = texture_for(str(c.get("sprite_ouch", "")))
+			if ouch_tex != null:
+				tex = ouch_tex
+		elif happy and bool(c.get("sprite_happy_on", false)):
+			var happy_tex: Texture2D = texture_for(str(c.get("sprite_happy", "")))
+			if happy_tex != null:
+				tex = happy_tex
+		elif blink and bool(c.get("sprite_blink_on", false)):
+			var blink_tex: Texture2D = texture_for(str(c.get("sprite_blink", "")))
+			if blink_tex != null:
+				tex = blink_tex
+		var h: float = 112.0 * s
+		var w: float = h * float(tex.get_width()) / float(tex.get_height())
+		draw_set_transform(Vector2(x, ground_y - height), 0.0, Vector2(dir, 1.0))
+		draw_texture_rect(tex, Rect2(-w * 0.5 * sx, -h * sy, w * sx, h * sy), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		top_y = ground_y - height - h * sy
+		var accessory_kind: String = "sunglasses" if party_mode_active else str(c.get("accessory", ""))
+		if accessory_kind != "":
+			var ax: float = x + dir * (float(c.get("accessory_x", 0.5)) - 0.5) * w * sx
+			var ay: float = top_y + float(c.get("accessory_y", 0.42)) * h * sy
+			_draw_accessory_at(accessory_kind, ax, ay, s, dir, sx, sy, float(c.get("accessory_scale", 1.0)))
+		var hat_kind: String = str(c.get("hat", ""))
+		if hat_kind != "":
+			var hx: float = x + dir * (float(c.get("hat_x", 0.5)) - 0.5) * w * sx
+			var hy: float = top_y + float(c.get("hat_y", 0.12)) * h * sy
+			top_y = minf(top_y, _draw_hat_at(hat_kind, hx, hy, s, dir, sx, sy, float(c.get("hat_scale", 1.0))))
+	else:
+		var px := _slime_pixel_size(s)
+		var w := SLIME_W * px
+		var h := SLIME_H * px
+		var ouch: bool = exit_hover or float(c["ouch_left"]) > 0.0
+		var happy: bool = float(c["happy_left"]) > 0.0 and not ouch
+		var blink: bool = float(c["blink_left"]) > 0.0 and not ouch and not happy
+		var slime_tex := _slime_texture(c["body"], blink, ouch, happy)
+		draw_set_transform(Vector2(x, ground_y - height), 0.0, Vector2(dir, 1.0))
+		draw_texture_rect(slime_tex, Rect2(-w * 0.5 * sx, -h * sy, w * sx, h * sy), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		top_y = ground_y - height - h * sy
+		var accessory_kind: String = "sunglasses" if party_mode_active else str(c.get("accessory", ""))
+		if accessory_kind != "":
+			_draw_accessory(accessory_kind, x, ground_y - height, s, dir, sx, sy)
+		var hat_kind: String = str(c.get("hat", ""))
+		if hat_kind != "":
+			top_y = minf(top_y, _draw_hat(hat_kind, x, top_y, s, dir, sx, sy))
+	return top_y
+
+
+func _draw_name_tag(c: Dictionary, cx: float, top_y: float, s: float) -> void:
+	var text: String = str(c["name"])
+	if text == "":
+		return
+	var fs := int(round(26.0 * s))
+	var text_size := tag_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var pos := Vector2(cx - text_size.x * 0.5, top_y - 16.0 * s)
+	draw_string_outline(tag_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0))
+	draw_string(tag_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1))

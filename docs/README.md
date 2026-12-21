@@ -1,0 +1,110 @@
+# ScreenToy
+
+**ScreenToy** is a small desktop toy for streams, recordings, and desktop overlays. It puts pixel-art slimes — or your own custom character sprites — along the bottom of a chroma-key stage. They hop, idle, talk, wear hats and accessories, and can be poked, dragged, bounced, and celebrated.
+
+The stage window is intended to be captured in OBS (or another recorder) and keyed out, leaving the characters over whatever is behind them. Its background is chroma-key green by default, with blue, magenta, black, and custom color options.
+
+- **Version:** 0.3 (alpha — not yet released)
+- **By:** 2026 custom.fish
+- **Built with:** Godot 4.7.2 (GL Compatibility renderer)
+- **Style:** Windows 95-inspired control windows
+
+![ScreenToy stage](screenshots/01-stage.png)
+
+## What's in the box
+
+### Stage
+
+The stage is a borderless, always-on-top window, 1920×720 by default. Content is rendered at a fixed 1:1 pixel scale, so resizing the stage changes how much stage space is visible rather than stretching the characters. The stage has a bottom-right resize grip; resizing smaller crops the stage (characters are kept within bounds), and resizing larger reveals more room. The ground stays anchored to the bottom.
+
+Characters are simulated rather than animated by hand: they hop around, settle, idle, squish and stretch on landings and jumps, blink, and show happy or ouch expressions. Slimes collide with the floor, the sides, the upper bound, each other, balls, and boxes.
+
+### Characters
+
+Each character is configured independently:
+
+- Name and optional name tag
+- Move speed, jump strength, and scale
+- Body color (procedural slimes)
+- Hat: Santa hat, Golden crown, or Ghastly Gibus
+- Accessory: Sunglasses
+- Custom sprite path, plus optional Blink, Ouch, and Happy sprite variants with per-variant toggles
+- Custom-sprite attachment points for the hat and accessory
+- Hat and accessory scale for custom sprites
+
+Hats and accessories follow the character's facing direction, squash/stretch, and scale. Custom sprites get an interactive attachment selector for placing the hat (H marker) and accessory (A marker) directly on the sprite; positions are stored per character as normalized coordinates. The hat and accessory scale sliders (0.25×–3.00×) apply to custom sprites.
+
+### Speech, announcements, and emotes
+
+The **Speaking** tab holds a global voice-line list. Lines can be added, removed, and edited. Each character periodically rolls for a chance to say one of the lines, and left-clicking a character has a small chance to make it speak immediately. Lines appear in speech bubbles above the character's name tag.
+
+Speaking settings control:
+
+- Bubble scale (0.5×–2.0×)
+- How long bubbles stay on screen (1–10 seconds)
+- Speech bubble font (Sporty, ChiKareGo, or Symphony)
+
+The overlay layer also supports top-of-screen announcements and emote images. Announcements are queued one at a time.
+
+### Physics toys
+
+- **Balls:** adjustable scale, gravity, bounce, and friction. Balls can be dragged, bounce off walls, the floor, the top of the stage, each other, characters, and boxes, and are affected by character landings.
+- **Boxes:** solid gray blocks, 180×60 by default, with adjustable width and height. Characters can land on top of boxes, hop from them, bump their sides, and bounce off their undersides. Boxes can be dragged directly.
+- **Dragging:** left-click drag moves both characters and balls with physics-based velocity, and boxes directly. Dragged characters show an ouch face.
+- **Collisions:** slimes bounce off each other, balls, box sides, and box undersides; shadows land on the surface beneath them rather than on boxes overhead.
+
+### Control panel
+
+The **ScreenToy Controls** window is a resizable Win95-style panel with three main tabs, plus a top bar for the background color/preset and the Name tags toggle.
+
+- **Global:** Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
+- **Characters:** character list and the per-character editor described above.
+- **Speaking:** two sub-tabs:
+  - **Lines:** the global voice-line list editor.
+  - **Settings:** bubble scale, bubble time, and speech font.
+
+The panel has a Hide (F1) button and can also be hidden with F1 from the stage.
+
+### Conductor
+
+The **ScreenToy Conductor** window is a separate resizable window for firing stage events:
+
+- **Jump all:** adds an upward impulse to every character's current vertical velocity. It also affects characters already in the air, and stacks if pressed repeatedly.
+- **Test announcement:** fires the test announcement message at the top of the stage.
+- **Party mode:** a toggle. While active it:
+  - Temporarily overrides every character's accessory to sunglasses (without changing the saved accessories)
+  - Projects five colored spotlight beams from the top of the stage (fairly opaque so they survive chroma keying)
+  - Drops animated confetti from the ceiling
+
+  Turning party mode off clears the confetti and spotlights immediately and restores each character's previous accessory. Party mode is not saved between sessions.
+
+### Context menu and About
+
+Right-clicking empty stage background opens a context menu with **Open control panel**, **Open conductor**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
+
+The About splash is a centered Win95-style dialog with a CRT-and-slime logo, the ScreenToy title, tagline, and version line **Version 0.3 • 2026 custom.fish**. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
+
+### Persistence
+
+Settings and character data are saved to `user://screentoy_config.json` in the Godot user data directory. This includes global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
+
+## Screenshots
+
+All screenshots are in [screenshots/](screenshots/). The sample custom sprite used in the custom-sprite shots is [assets/custom-sprite-sample.png](assets/custom-sprite-sample.png).
+
+| Screenshot | What it shows |
+| --- | --- |
+| [01-stage.png](screenshots/01-stage.png) | The chroma-key stage with slimes, a custom sprite, name tags, hats, sunglasses, speech bubbles, a box, and a ball |
+| [02-party-mode.png](screenshots/02-party-mode.png) | Party mode: forced sunglasses, colored spotlights, and confetti |
+| [03-context-menu.png](screenshots/03-context-menu.png) | The background right-click menu |
+| [04-control-panel-global.png](screenshots/04-control-panel-global.png) | Control panel, Global tab |
+| [05-control-panel-characters.png](screenshots/05-control-panel-characters.png) | Control panel, Characters tab with a custom sprite and attachment selector |
+| [06-control-panel-speaking-lines.png](screenshots/06-control-panel-speaking-lines.png) | Control panel, Speaking → Lines |
+| [07-control-panel-speaking-settings.png](screenshots/07-control-panel-speaking-settings.png) | Control panel, Speaking → Settings |
+| [08-conductor.png](screenshots/08-conductor.png) | Conductor events window |
+| [09-slime-settings.png](screenshots/09-slime-settings.png) | The in-stage Slime settings dialog |
+| [10-about.png](screenshots/10-about.png) | The About splash |
+
+![Control panel with custom sprite attachments](screenshots/05-control-panel-characters.png)
+
+![Party mode active](screenshots/02-party-mode.png)

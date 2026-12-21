@@ -1,0 +1,1161 @@
+extends PanelContainer
+
+const Win95Theme = preload("res://win95_theme.gd")
+const TitleBarScript = preload("res://win95_titlebar.gd")
+const ResizeGripScript = preload("res://resize_grip.gd")
+const AttachmentSelectorScript = preload("res://attachment_selector.gd")
+
+var stage
+var _theme: Theme
+var _title_bar
+var _list: ItemList
+var _name_edit: LineEdit
+var _speed_slider: HSlider
+var _speed_label: Label
+var _jump_slider: HSlider
+var _jump_label: Label
+var _scale_slider: HSlider
+var _scale_label: Label
+var _hat_option: OptionButton
+var _accessory_option: OptionButton
+var _tag_scale_slider: HSlider
+var _tag_scale_label: Label
+var _ouch_slider: HSlider
+var _ouch_label: Label
+var _global_tab: VBoxContainer
+var _characters_tab: VBoxContainer
+var _lines_tab: VBoxContainer
+var _tab_global: Button
+var _tab_characters: Button
+var _tab_lines: Button
+var _tag_font_option: OptionButton
+var _lines_list: ItemList
+var _line_edit: LineEdit
+var _selected_line := -1
+var _speaking_lines_panel: VBoxContainer
+var _speaking_settings_panel: VBoxContainer
+var _subtab_lines: Button
+var _subtab_settings: Button
+var _speech_scale_slider: HSlider
+var _speech_scale_label: Label
+var _speech_duration_slider: HSlider
+var _speech_duration_label: Label
+var _speech_font_option: OptionButton
+var _sprite_edit: LineEdit
+var _sprite_blink_edit: LineEdit
+var _sprite_ouch_edit: LineEdit
+var _sprite_blink_check: CheckBox
+var _sprite_ouch_check: CheckBox
+var _sprite_blink_browse: Button
+var _sprite_blink_clear: Button
+var _sprite_ouch_browse: Button
+var _sprite_ouch_clear: Button
+var _sprite_happy_edit: LineEdit
+var _sprite_happy_check: CheckBox
+var _sprite_happy_browse: Button
+var _sprite_happy_clear: Button
+var _browse_target := "sprite"
+var _attachment_selector
+var _attachment_section: VBoxContainer
+var _hat_scale_slider: HSlider
+var _hat_scale_label: Label
+var _accessory_scale_slider: HSlider
+var _accessory_scale_label: Label
+var _editor: VBoxContainer
+var _color_buttons: Dictionary = {}
+var _bg_option: OptionButton
+var _bg_picker: ColorPickerButton
+var _tags_check: CheckBox
+var _tags_label: Label
+var _file_dialog: FileDialog
+var _status: Label
+var _selected := -1
+var _loading := false
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_theme = Win95Theme.build_theme()
+	theme = _theme
+	add_theme_stylebox_override("panel", Win95Theme.frame_box())
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build()
+	sync()
+
+
+func _label_with(text: String, min_width: float) -> Label:
+	var l := Label.new()
+	l.text = text
+	if min_width > 0.0:
+		l.custom_minimum_size.x = min_width
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
+func _build() -> void:
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 0)
+	add_child(outer)
+
+	_title_bar = TitleBarScript.new()
+	_title_bar.title = "ScreenToy Controls"
+	_title_bar.close_pressed.connect(_on_hide)
+	outer.add_child(_title_bar)
+
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_left", 10)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_bottom", 0)
+	outer.add_child(margin)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	margin.add_child(scroll)
+
+	var root := VBoxContainer.new()
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation", 9)
+	scroll.add_child(root)
+
+	# ---- top bar ----
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	root.add_child(top)
+	top.add_child(_label_with("Background:", 0))
+	_bg_option = OptionButton.new()
+	for preset_name in ["Green", "Blue", "Magenta", "Black", "Custom"]:
+		_bg_option.add_item(preset_name)
+	_bg_option.item_selected.connect(_on_bg_option)
+	top.add_child(_bg_option)
+	_bg_picker = ColorPickerButton.new()
+	_bg_picker.edit_alpha = false
+	_bg_picker.custom_minimum_size = Vector2(64, 0)
+	_bg_picker.color_changed.connect(_on_bg_picker)
+	_style_color_popup(_bg_picker)
+	top.add_child(_bg_picker)
+	var tags_row := HBoxContainer.new()
+	tags_row.add_theme_constant_override("separation", 8)
+	top.add_child(tags_row)
+	_tags_check = CheckBox.new()
+	_tags_check.toggled.connect(_on_tags_toggled)
+	tags_row.add_child(_tags_check)
+	_tags_label = Label.new()
+	_tags_label.text = "Name tags"
+	_tags_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	_tags_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_tags_label.gui_input.connect(_on_tags_label_input)
+	tags_row.add_child(_tags_label)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(spacer)
+	var hide_btn := Button.new()
+	hide_btn.text = "Hide (F1)"
+	hide_btn.pressed.connect(_on_hide)
+	top.add_child(hide_btn)
+
+	root.add_child(HSeparator.new())
+
+	# ---- tabs ----
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 4)
+	root.add_child(tabs)
+	var tab_group := ButtonGroup.new()
+	_tab_global = Button.new()
+	_tab_global.text = "Global"
+	_tab_global.toggle_mode = true
+	_tab_global.button_group = tab_group
+	_tab_global.button_pressed = true
+	_tab_global.focus_mode = Control.FOCUS_NONE
+	_tab_global.custom_minimum_size.x = 120
+	_tab_global.toggled.connect(_on_tab_toggled.bind("global"))
+	tabs.add_child(_tab_global)
+	_tab_characters = Button.new()
+	_tab_characters.text = "Characters"
+	_tab_characters.toggle_mode = true
+	_tab_characters.button_group = tab_group
+	_tab_characters.focus_mode = Control.FOCUS_NONE
+	_tab_characters.custom_minimum_size.x = 120
+	_tab_characters.toggled.connect(_on_tab_toggled.bind("characters"))
+	tabs.add_child(_tab_characters)
+	_tab_lines = Button.new()
+	_tab_lines.text = "Speaking"
+	_tab_lines.toggle_mode = true
+	_tab_lines.button_group = tab_group
+	_tab_lines.focus_mode = Control.FOCUS_NONE
+	_tab_lines.custom_minimum_size.x = 120
+	_tab_lines.toggled.connect(_on_tab_toggled.bind("speaking"))
+	tabs.add_child(_tab_lines)
+
+	_global_tab = VBoxContainer.new()
+	_global_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(_global_tab)
+	_characters_tab = VBoxContainer.new()
+	_characters_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_characters_tab.visible = false
+	root.add_child(_characters_tab)
+	_lines_tab = VBoxContainer.new()
+	_lines_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lines_tab.visible = false
+	root.add_child(_lines_tab)
+
+	# ---- global settings ----
+	_tag_scale_slider = HSlider.new()
+	_tag_scale_slider.min_value = 0.5
+	_tag_scale_slider.max_value = 2.5
+	_tag_scale_slider.step = 0.05
+	_tag_scale_slider.value_changed.connect(_on_tag_scale_changed)
+	_tag_scale_label = _label_with("", 104)
+	_tag_scale_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_global_tab.add_child(_slider_row("Name size", _tag_scale_slider, _tag_scale_label))
+
+	_ouch_slider = HSlider.new()
+	_ouch_slider.min_value = 50.0
+	_ouch_slider.max_value = 1200.0
+	_ouch_slider.step = 10.0
+	_ouch_slider.value_changed.connect(_on_ouch_threshold_changed)
+	_ouch_label = _label_with("", 104)
+	_ouch_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_global_tab.add_child(_slider_row("Ouch speed", _ouch_slider, _ouch_label))
+
+	var tag_font_row := HBoxContainer.new()
+	tag_font_row.add_theme_constant_override("separation", 10)
+	_global_tab.add_child(tag_font_row)
+	tag_font_row.add_child(_label_with("Name tag font", 104))
+	_tag_font_option = OptionButton.new()
+	for font_name in stage.SPEECH_FONT_NAMES:
+		_tag_font_option.add_item(font_name)
+	_tag_font_option.item_selected.connect(_on_tag_font_selected)
+	tag_font_row.add_child(_tag_font_option)
+
+	# ---- characters content: list + editor ----
+	var content := HBoxContainer.new()
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 14)
+	_characters_tab.add_child(content)
+
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 250
+	left.add_theme_constant_override("separation", 7)
+	content.add_child(left)
+	_list = ItemList.new()
+	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.item_selected.connect(_on_select)
+	left.add_child(_list)
+	var list_btns := HBoxContainer.new()
+	list_btns.add_theme_constant_override("separation", 7)
+	left.add_child(list_btns)
+	var add_btn := Button.new()
+	add_btn.text = "Add"
+	add_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_btn.pressed.connect(_on_add)
+	list_btns.add_child(add_btn)
+	var remove_btn := Button.new()
+	remove_btn.text = "Remove"
+	remove_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	remove_btn.pressed.connect(_on_remove)
+	list_btns.add_child(remove_btn)
+
+	_editor = VBoxContainer.new()
+	_editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_editor.add_theme_constant_override("separation", 9)
+	content.add_child(_editor)
+
+	# name
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 10)
+	_editor.add_child(name_row)
+	name_row.add_child(_label_with("Name", 84))
+	_name_edit = LineEdit.new()
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_edit.placeholder_text = "Name tag text"
+	_name_edit.text_changed.connect(_on_name_changed)
+	name_row.add_child(_name_edit)
+
+	# speed
+	_speed_slider = HSlider.new()
+	_speed_slider.min_value = 20
+	_speed_slider.max_value = 250
+	_speed_slider.step = 5
+	_speed_slider.value_changed.connect(_on_speed_changed)
+	_speed_label = _label_with("", 104)
+	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_editor.add_child(_slider_row("Speed", _speed_slider, _speed_label))
+
+	# jump
+	_jump_slider = HSlider.new()
+	_jump_slider.min_value = 20
+	_jump_slider.max_value = 250
+	_jump_slider.step = 5
+	_jump_slider.value_changed.connect(_on_jump_changed)
+	_jump_label = _label_with("", 104)
+	_jump_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_editor.add_child(_slider_row("Jump", _jump_slider, _jump_label))
+
+	# scale (per character)
+	_scale_slider = HSlider.new()
+	_scale_slider.min_value = 0.5
+	_scale_slider.max_value = 2.0
+	_scale_slider.step = 0.05
+	_scale_slider.value_changed.connect(_on_scale_changed)
+	_scale_label = _label_with("", 104)
+	_scale_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_editor.add_child(_slider_row("Scale", _scale_slider, _scale_label))
+
+	# hat
+	var hat_row := HBoxContainer.new()
+	hat_row.add_theme_constant_override("separation", 10)
+	_editor.add_child(hat_row)
+	hat_row.add_child(_label_with("Hat", 84))
+	_hat_option = OptionButton.new()
+	for label in stage.HAT_LABELS:
+		_hat_option.add_item(label)
+	_hat_option.item_selected.connect(_on_hat_selected)
+	hat_row.add_child(_hat_option)
+
+	# accessory
+	var accessory_row := HBoxContainer.new()
+	accessory_row.add_theme_constant_override("separation", 10)
+	_editor.add_child(accessory_row)
+	accessory_row.add_child(_label_with("Accessory", 84))
+	_accessory_option = OptionButton.new()
+	for label in stage.ACCESSORY_LABELS:
+		_accessory_option.add_item(label)
+	_accessory_option.item_selected.connect(_on_accessory_selected)
+	accessory_row.add_child(_accessory_option)
+
+	# sprite
+	var sprite_row := HBoxContainer.new()
+	sprite_row.add_theme_constant_override("separation", 7)
+	_editor.add_child(sprite_row)
+	sprite_row.add_child(_label_with("Sprite", 84))
+	_sprite_edit = LineEdit.new()
+	_sprite_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sprite_edit.placeholder_text = "PNG / JPG / WebP path (optional)"
+	_sprite_edit.text_changed.connect(_on_sprite_path_changed)
+	sprite_row.add_child(_sprite_edit)
+	var browse_btn := Button.new()
+	browse_btn.text = "Browse..."
+	browse_btn.pressed.connect(_on_browse_variant.bind("sprite"))
+	sprite_row.add_child(browse_btn)
+	var clear_btn := Button.new()
+	clear_btn.text = "Clear"
+	clear_btn.pressed.connect(_set_sprite_variant.bind("sprite", ""))
+	sprite_row.add_child(clear_btn)
+
+	# blink sprite
+	var blink_row := HBoxContainer.new()
+	blink_row.add_theme_constant_override("separation", 7)
+	_editor.add_child(blink_row)
+	_sprite_blink_check = CheckBox.new()
+	_sprite_blink_check.text = "Blink"
+	_sprite_blink_check.custom_minimum_size.x = 84
+	_sprite_blink_check.toggled.connect(_on_sprite_blink_toggled)
+	blink_row.add_child(_sprite_blink_check)
+	_sprite_blink_edit = LineEdit.new()
+	_sprite_blink_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sprite_blink_edit.placeholder_text = "Blink image (optional)"
+	_sprite_blink_edit.text_changed.connect(_on_sprite_variant_path_changed.bind("sprite_blink"))
+	blink_row.add_child(_sprite_blink_edit)
+	_sprite_blink_browse = Button.new()
+	_sprite_blink_browse.text = "Browse..."
+	_sprite_blink_browse.pressed.connect(_on_browse_variant.bind("sprite_blink"))
+	blink_row.add_child(_sprite_blink_browse)
+	_sprite_blink_clear = Button.new()
+	_sprite_blink_clear.text = "Clear"
+	_sprite_blink_clear.pressed.connect(_set_sprite_variant.bind("sprite_blink", ""))
+	blink_row.add_child(_sprite_blink_clear)
+
+	# ouch sprite
+	var ouch_row := HBoxContainer.new()
+	ouch_row.add_theme_constant_override("separation", 7)
+	_editor.add_child(ouch_row)
+	_sprite_ouch_check = CheckBox.new()
+	_sprite_ouch_check.text = "Ouch"
+	_sprite_ouch_check.custom_minimum_size.x = 84
+	_sprite_ouch_check.toggled.connect(_on_sprite_ouch_toggled)
+	ouch_row.add_child(_sprite_ouch_check)
+	_sprite_ouch_edit = LineEdit.new()
+	_sprite_ouch_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sprite_ouch_edit.placeholder_text = "Ouch image (optional)"
+	_sprite_ouch_edit.text_changed.connect(_on_sprite_variant_path_changed.bind("sprite_ouch"))
+	ouch_row.add_child(_sprite_ouch_edit)
+	_sprite_ouch_browse = Button.new()
+	_sprite_ouch_browse.text = "Browse..."
+	_sprite_ouch_browse.pressed.connect(_on_browse_variant.bind("sprite_ouch"))
+	ouch_row.add_child(_sprite_ouch_browse)
+	_sprite_ouch_clear = Button.new()
+	_sprite_ouch_clear.text = "Clear"
+	_sprite_ouch_clear.pressed.connect(_set_sprite_variant.bind("sprite_ouch", ""))
+	ouch_row.add_child(_sprite_ouch_clear)
+
+	# happy sprite
+	var happy_row := HBoxContainer.new()
+	happy_row.add_theme_constant_override("separation", 7)
+	_editor.add_child(happy_row)
+	_sprite_happy_check = CheckBox.new()
+	_sprite_happy_check.text = "Happy"
+	_sprite_happy_check.custom_minimum_size.x = 84
+	_sprite_happy_check.toggled.connect(_on_sprite_happy_toggled)
+	happy_row.add_child(_sprite_happy_check)
+	_sprite_happy_edit = LineEdit.new()
+	_sprite_happy_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sprite_happy_edit.placeholder_text = "Happy image (optional)"
+	_sprite_happy_edit.text_changed.connect(_on_sprite_variant_path_changed.bind("sprite_happy"))
+	happy_row.add_child(_sprite_happy_edit)
+	_sprite_happy_browse = Button.new()
+	_sprite_happy_browse.text = "Browse..."
+	_sprite_happy_browse.pressed.connect(_on_browse_variant.bind("sprite_happy"))
+	happy_row.add_child(_sprite_happy_browse)
+	_sprite_happy_clear = Button.new()
+	_sprite_happy_clear.text = "Clear"
+	_sprite_happy_clear.pressed.connect(_set_sprite_variant.bind("sprite_happy", ""))
+	happy_row.add_child(_sprite_happy_clear)
+
+	_attachment_section = VBoxContainer.new()
+	_attachment_section.visible = false
+	_attachment_section.add_theme_constant_override("separation", 7)
+	_editor.add_child(_attachment_section)
+	_attachment_selector = AttachmentSelectorScript.new()
+	_attachment_selector.attachment_changed.connect(_on_attachment_changed)
+	_attachment_selector.attachment_finished.connect(_on_attachment_finished)
+	_attachment_section.add_child(_attachment_selector)
+
+	_hat_scale_slider = HSlider.new()
+	_hat_scale_slider.min_value = 0.25
+	_hat_scale_slider.max_value = 3.0
+	_hat_scale_slider.step = 0.05
+	_hat_scale_slider.value_changed.connect(_on_hat_scale_changed)
+	_hat_scale_label = _label_with("", 104)
+	_hat_scale_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_attachment_section.add_child(_slider_row("Hat scale", _hat_scale_slider, _hat_scale_label))
+
+	_accessory_scale_slider = HSlider.new()
+	_accessory_scale_slider.min_value = 0.25
+	_accessory_scale_slider.max_value = 3.0
+	_accessory_scale_slider.step = 0.05
+	_accessory_scale_slider.value_changed.connect(_on_accessory_scale_changed)
+	_accessory_scale_label = _label_with("", 104)
+	_accessory_scale_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_attachment_section.add_child(_slider_row("Accessory scale", _accessory_scale_slider, _accessory_scale_label))
+
+	# colors
+	var colors_row := HBoxContainer.new()
+	colors_row.add_theme_constant_override("separation", 18)
+	_editor.add_child(colors_row)
+	for item in [["Body", "body"]]:
+		colors_row.add_child(_color_picker(item[0], item[1]))
+
+	# ---- speaking tab: sub-tabs ----
+	var subtabs := HBoxContainer.new()
+	subtabs.add_theme_constant_override("separation", 4)
+	_lines_tab.add_child(subtabs)
+	var subtab_group := ButtonGroup.new()
+	_subtab_lines = Button.new()
+	_subtab_lines.text = "Lines"
+	_subtab_lines.toggle_mode = true
+	_subtab_lines.button_group = subtab_group
+	_subtab_lines.button_pressed = true
+	_subtab_lines.focus_mode = Control.FOCUS_NONE
+	_subtab_lines.custom_minimum_size.x = 100
+	_subtab_lines.toggled.connect(_on_speaking_tab_toggled.bind("lines"))
+	subtabs.add_child(_subtab_lines)
+	_subtab_settings = Button.new()
+	_subtab_settings.text = "Settings"
+	_subtab_settings.toggle_mode = true
+	_subtab_settings.button_group = subtab_group
+	_subtab_settings.focus_mode = Control.FOCUS_NONE
+	_subtab_settings.custom_minimum_size.x = 100
+	_subtab_settings.toggled.connect(_on_speaking_tab_toggled.bind("settings"))
+	subtabs.add_child(_subtab_settings)
+
+	_speaking_lines_panel = VBoxContainer.new()
+	_speaking_lines_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lines_tab.add_child(_speaking_lines_panel)
+	_speaking_settings_panel = VBoxContainer.new()
+	_speaking_settings_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_speaking_settings_panel.visible = false
+	_lines_tab.add_child(_speaking_settings_panel)
+
+	var lines_content := HBoxContainer.new()
+	lines_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lines_content.add_theme_constant_override("separation", 14)
+	_speaking_lines_panel.add_child(lines_content)
+
+	var lines_left := VBoxContainer.new()
+	lines_left.custom_minimum_size.x = 250
+	lines_left.add_theme_constant_override("separation", 7)
+	lines_content.add_child(lines_left)
+	_lines_list = ItemList.new()
+	_lines_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lines_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lines_list.item_selected.connect(_on_line_selected)
+	lines_left.add_child(_lines_list)
+	var line_btns := HBoxContainer.new()
+	line_btns.add_theme_constant_override("separation", 7)
+	lines_left.add_child(line_btns)
+	var add_line_btn := Button.new()
+	add_line_btn.text = "Add"
+	add_line_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_line_btn.pressed.connect(_on_line_add)
+	line_btns.add_child(add_line_btn)
+	var remove_line_btn := Button.new()
+	remove_line_btn.text = "Remove"
+	remove_line_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	remove_line_btn.pressed.connect(_on_line_remove)
+	line_btns.add_child(remove_line_btn)
+
+	var lines_editor := VBoxContainer.new()
+	lines_editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lines_editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lines_editor.add_theme_constant_override("separation", 9)
+	lines_content.add_child(lines_editor)
+	lines_editor.add_child(_label_with("Line text", 0))
+	_line_edit = LineEdit.new()
+	_line_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_line_edit.placeholder_text = "What should they say?"
+	_line_edit.editable = false
+	_line_edit.text_changed.connect(_on_line_text_changed)
+	lines_editor.add_child(_line_edit)
+
+	# ---- speaking settings ----
+	var settings_root := VBoxContainer.new()
+	settings_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_root.add_theme_constant_override("separation", 9)
+	_speaking_settings_panel.add_child(settings_root)
+
+	_speech_scale_slider = HSlider.new()
+	_speech_scale_slider.min_value = 0.5
+	_speech_scale_slider.max_value = 2.0
+	_speech_scale_slider.step = 0.05
+	_speech_scale_slider.value_changed.connect(_on_speech_scale_changed)
+	_speech_scale_label = _label_with("", 104)
+	_speech_scale_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	settings_root.add_child(_slider_row("Bubble scale", _speech_scale_slider, _speech_scale_label))
+
+	_speech_duration_slider = HSlider.new()
+	_speech_duration_slider.min_value = 1.0
+	_speech_duration_slider.max_value = 10.0
+	_speech_duration_slider.step = 0.25
+	_speech_duration_slider.value_changed.connect(_on_speech_duration_changed)
+	_speech_duration_label = _label_with("", 104)
+	_speech_duration_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	settings_root.add_child(_slider_row("Bubble time", _speech_duration_slider, _speech_duration_label))
+
+	var font_row := HBoxContainer.new()
+	font_row.add_theme_constant_override("separation", 10)
+	settings_root.add_child(font_row)
+	font_row.add_child(_label_with("Font", 84))
+	_speech_font_option = OptionButton.new()
+	for font_name in stage.SPEECH_FONT_NAMES:
+		_speech_font_option.add_item(font_name)
+	_speech_font_option.item_selected.connect(_on_speech_font_selected)
+	font_row.add_child(_speech_font_option)
+
+	var footer_margin := MarginContainer.new()
+	footer_margin.add_theme_constant_override("margin_left", 10)
+	footer_margin.add_theme_constant_override("margin_top", 0)
+	footer_margin.add_theme_constant_override("margin_right", 10)
+	footer_margin.add_theme_constant_override("margin_bottom", 4)
+	outer.add_child(footer_margin)
+	var status_row := HBoxContainer.new()
+	status_row.add_theme_constant_override("separation", 0)
+	footer_margin.add_child(status_row)
+	_status = Label.new()
+	_status.modulate = Color(0.55, 0.05, 0.05)
+	_status.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_row.add_child(_status)
+	status_row.add_child(ResizeGripScript.new())
+
+	_file_dialog = FileDialog.new()
+	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_file_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Images"])
+	_file_dialog.title = "Choose a character image"
+	_file_dialog.size = Vector2i(900, 600)
+	_file_dialog.theme = _theme
+	_file_dialog.file_selected.connect(_on_file_selected)
+	add_child(_file_dialog)
+
+
+func _slider_row(title: String, slider: HSlider, value_label: Label) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.add_child(_label_with(title, 84))
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(slider)
+	row.add_child(value_label)
+	return row
+
+
+func _style_color_popup(picker: ColorPickerButton) -> void:
+	var popup = picker.get_popup()
+	if popup != null:
+		popup.theme = _theme
+
+
+func _color_picker(title: String, key: String) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	var lbl := Label.new()
+	lbl.text = title
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(lbl)
+	var picker := ColorPickerButton.new()
+	picker.edit_alpha = false
+	picker.custom_minimum_size = Vector2(84, 40)
+	picker.color_changed.connect(func(col: Color): _on_color_changed(key, col))
+	_style_color_popup(picker)
+	box.add_child(picker)
+	_color_buttons[key] = picker
+	return box
+
+
+# ---------------------------------------------------------------------------
+# Sync from stage
+# ---------------------------------------------------------------------------
+
+func sync() -> void:
+	if stage == null:
+		return
+	_loading = true
+	_bg_picker.color = stage.key_color
+	var preset_idx: int = stage.KEY_PRESETS.size()
+	for i in stage.KEY_PRESETS.size():
+		if stage.KEY_PRESETS[i].is_equal_approx(stage.key_color):
+			preset_idx = i
+			break
+	_bg_option.select(preset_idx)
+	_tags_check.button_pressed = stage.show_tags
+	_tag_scale_slider.value = stage.tag_scale
+	_tag_scale_label.text = "%d%%" % int(round(float(stage.tag_scale) * 100.0))
+	_ouch_slider.value = stage.ouch_threshold
+	_ouch_label.text = "%d px/s" % int(round(float(stage.ouch_threshold)))
+	_speech_scale_slider.value = stage.speech_bubble_scale
+	_speech_scale_label.text = "%.2f x" % float(stage.speech_bubble_scale)
+	_speech_duration_slider.value = stage.speech_duration
+	_speech_duration_label.text = "%.2f s" % float(stage.speech_duration)
+	_speech_font_option.select(clampi(int(stage.speech_font_index), 0, _speech_font_option.item_count - 1))
+	_tag_font_option.select(clampi(int(stage.tag_font_index), 0, _tag_font_option.item_count - 1))
+	_list.clear()
+	for c in stage.characters:
+		var nm := str(c["name"])
+		_list.add_item(nm if nm != "" else "(unnamed)")
+	if _selected >= stage.characters.size():
+		_selected = stage.characters.size() - 1
+	if _selected < 0 and stage.characters.size() > 0:
+		_selected = 0
+	if _selected >= 0:
+		_list.select(_selected)
+	_loading = false
+	_load_editor()
+	_load_lines()
+
+
+func _load_lines() -> void:
+	if stage == null or _lines_list == null:
+		return
+	_lines_list.clear()
+	for line in stage.speech_lines:
+		_lines_list.add_item(line if line.strip_edges() != "" else "(empty)")
+	if _selected_line >= stage.speech_lines.size():
+		_selected_line = stage.speech_lines.size() - 1
+	if _selected_line < 0 and stage.speech_lines.size() > 0:
+		_selected_line = 0
+	_loading = true
+	if _selected_line >= 0:
+		_lines_list.select(_selected_line)
+		_line_edit.text = str(stage.speech_lines[_selected_line])
+		_line_edit.editable = true
+	else:
+		_line_edit.text = ""
+		_line_edit.editable = false
+	_loading = false
+
+
+func _on_tab_toggled(pressed: bool, tab: String) -> void:
+	if not pressed:
+		return
+	_global_tab.visible = tab == "global"
+	_characters_tab.visible = tab == "characters"
+	_lines_tab.visible = tab == "speaking"
+	if tab == "speaking":
+		_load_lines()
+
+
+func _on_speaking_tab_toggled(pressed: bool, tab: String) -> void:
+	if not pressed:
+		return
+	_speaking_lines_panel.visible = tab == "lines"
+	_speaking_settings_panel.visible = tab == "settings"
+	if tab == "lines":
+		_load_lines()
+
+
+func _on_speech_scale_changed(v: float) -> void:
+	_speech_scale_label.text = "%.2f x" % v
+	if _loading or stage == null:
+		return
+	stage.set_speech_bubble_scale(v)
+
+
+func _on_speech_duration_changed(v: float) -> void:
+	_speech_duration_label.text = "%.2f s" % v
+	if _loading or stage == null:
+		return
+	stage.set_speech_duration(v)
+
+
+func _on_speech_font_selected(idx: int) -> void:
+	if _loading or stage == null:
+		return
+	stage.set_speech_font(idx)
+
+
+func _on_tag_font_selected(idx: int) -> void:
+	if _loading or stage == null:
+		return
+	stage.set_tag_font(idx)
+
+
+func _on_line_selected(index: int) -> void:
+	_selected_line = index
+	if stage == null or index < 0 or index >= stage.speech_lines.size():
+		return
+	_loading = true
+	_line_edit.text = str(stage.speech_lines[index])
+	_loading = false
+	_line_edit.editable = true
+
+
+func _on_line_text_changed(text: String) -> void:
+	if _loading or stage == null or _selected_line < 0 or _selected_line >= stage.speech_lines.size():
+		return
+	stage.speech_lines[_selected_line] = text
+	if _selected_line < _lines_list.item_count:
+		_lines_list.set_item_text(_selected_line, text if text.strip_edges() != "" else "(empty)")
+	stage.save_config()
+
+
+func _on_line_add() -> void:
+	if stage == null:
+		return
+	stage.speech_lines.append("")
+	stage.save_config()
+	_selected_line = stage.speech_lines.size() - 1
+	_load_lines()
+	_line_edit.grab_focus()
+
+
+func _on_line_remove() -> void:
+	if stage == null or _selected_line < 0 or _selected_line >= stage.speech_lines.size():
+		return
+	stage.speech_lines.remove_at(_selected_line)
+	stage.save_config()
+	_selected_line = mini(_selected_line, stage.speech_lines.size() - 1)
+	_load_lines()
+
+
+func selected_index() -> int:
+	return _selected
+
+
+func select_character(index: int) -> void:
+	if stage == null or index < 0 or index >= stage.characters.size():
+		return
+	_selected = index
+	_list.select(index)
+	_load_editor()
+
+
+func refresh_from_stage() -> void:
+	if stage == null:
+		return
+	if _selected >= 0 and _selected < stage.characters.size():
+		var nm := str(stage.characters[_selected]["name"])
+		_list.set_item_text(_selected, nm if nm != "" else "(unnamed)")
+	_load_editor()
+
+
+func _load_editor() -> void:
+	var valid: bool = _selected >= 0 and _selected < stage.characters.size()
+	_editor.visible = valid
+	if not valid:
+		_status.text = ""
+		return
+	var c: Dictionary = stage.characters[_selected]
+	_loading = true
+	_name_edit.text = str(c["name"])
+	_speed_slider.value = float(c["speed"])
+	_speed_label.text = "%d%%" % int(round(float(c["speed"])))
+	_jump_slider.value = float(c["jump"])
+	_jump_label.text = "%d%%" % int(round(float(c["jump"])))
+	_scale_slider.value = float(c["scale"])
+	_scale_label.text = "%.2f x" % float(c["scale"])
+	var hat_key: String = str(c.get("hat", ""))
+	var hat_idx: int = stage.HAT_OPTIONS.find(hat_key)
+	if hat_idx < 0:
+		hat_idx = 0
+	_hat_option.select(hat_idx)
+	var accessory_key: String = str(c.get("accessory", ""))
+	var accessory_idx: int = stage.ACCESSORY_OPTIONS.find(accessory_key)
+	if accessory_idx < 0:
+		accessory_idx = 0
+	_accessory_option.select(accessory_idx)
+	_sprite_edit.text = str(c["sprite"])
+	_sprite_blink_edit.text = str(c.get("sprite_blink", ""))
+	_sprite_blink_check.button_pressed = bool(c.get("sprite_blink_on", false))
+	_sprite_ouch_edit.text = str(c.get("sprite_ouch", ""))
+	_sprite_ouch_check.button_pressed = bool(c.get("sprite_ouch_on", false))
+	_sprite_happy_edit.text = str(c.get("sprite_happy", ""))
+	_sprite_happy_check.button_pressed = bool(c.get("sprite_happy_on", false))
+	for key in _color_buttons:
+		_color_buttons[key].color = c[key]
+	_loading = false
+	_update_sprite_controls()
+	_refresh_preview()
+	if stage != null:
+		stage.sync_slime_dialog()
+
+
+func _update_sprite_controls() -> void:
+	var has_sprite := false
+	if _selected >= 0 and _selected < stage.characters.size():
+		var sprite_path := str(stage.characters[_selected]["sprite"])
+		has_sprite = sprite_path != "" and stage.texture_for(sprite_path) != null
+	_sprite_blink_check.disabled = not has_sprite
+	_sprite_ouch_check.disabled = not has_sprite
+	_sprite_happy_check.disabled = not has_sprite
+	_sprite_blink_edit.editable = has_sprite
+	_sprite_ouch_edit.editable = has_sprite
+	_sprite_happy_edit.editable = has_sprite
+	_sprite_blink_browse.disabled = not has_sprite
+	_sprite_blink_clear.disabled = not has_sprite
+	_sprite_ouch_browse.disabled = not has_sprite
+	_sprite_ouch_clear.disabled = not has_sprite
+	_sprite_happy_browse.disabled = not has_sprite
+	_sprite_happy_clear.disabled = not has_sprite
+	_sprite_blink_edit.modulate = Color(1, 1, 1, 1.0 if has_sprite else 0.55)
+	_sprite_ouch_edit.modulate = Color(1, 1, 1, 1.0 if has_sprite else 0.55)
+	_sprite_happy_edit.modulate = Color(1, 1, 1, 1.0 if has_sprite else 0.55)
+
+
+func _refresh_preview() -> void:
+	_attachment_section.visible = false
+	_status.text = ""
+	if _selected < 0 or _selected >= stage.characters.size():
+		return
+	var c: Dictionary = stage.characters[_selected]
+	var path := str(c["sprite"])
+	if path == "":
+		return
+	var tex: Texture2D = stage.texture_for(path)
+	if tex != null:
+		var hat_key: String = str(c.get("hat", ""))
+		var accessory_key: String = str(c.get("accessory", ""))
+		var hat_tex: Texture2D = stage._hat_texture(hat_key) if hat_key != "" else null
+		var acc_tex: Texture2D = stage._accessory_texture(accessory_key) if accessory_key != "" else null
+		_attachment_section.visible = true
+		_attachment_selector.set_data(tex, hat_tex, acc_tex, float(c.get("hat_x", 0.5)), float(c.get("hat_y", 0.12)), float(c.get("accessory_x", 0.5)), float(c.get("accessory_y", 0.42)), float(c.get("hat_scale", 1.0)), float(c.get("accessory_scale", 1.0)), true)
+		_loading = true
+		_hat_scale_slider.value = float(c.get("hat_scale", 1.0))
+		_hat_scale_label.text = "%.2f x" % float(c.get("hat_scale", 1.0))
+		_accessory_scale_slider.value = float(c.get("accessory_scale", 1.0))
+		_accessory_scale_label.text = "%.2f x" % float(c.get("accessory_scale", 1.0))
+		_loading = false
+	else:
+		_status.text = "Image not found or unreadable: " + path
+
+
+func _on_attachment_changed(which: String, x: float, y: float) -> void:
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	var c: Dictionary = stage.characters[_selected]
+	if which == "hat":
+		c["hat_x"] = x
+		c["hat_y"] = y
+	else:
+		c["accessory_x"] = x
+		c["accessory_y"] = y
+	stage.queue_redraw()
+
+
+func _on_attachment_finished() -> void:
+	if _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_hat_scale_changed(v: float) -> void:
+	_hat_scale_label.text = "%.2f x" % v
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected]["hat_scale"] = v
+	_attachment_selector.hat_scale = v
+	_attachment_selector.queue_redraw()
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_accessory_scale_changed(v: float) -> void:
+	_accessory_scale_label.text = "%.2f x" % v
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected]["accessory_scale"] = v
+	_attachment_selector.accessory_scale = v
+	_attachment_selector.queue_redraw()
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+# ---------------------------------------------------------------------------
+# Handlers
+# ---------------------------------------------------------------------------
+
+func _on_hide() -> void:
+	if stage != null and stage.control_window != null:
+		stage.control_window.hide()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1:
+		if stage != null and stage.control_window != null:
+			stage.control_window.hide()
+			get_viewport().set_input_as_handled()
+
+
+func _on_select(idx: int) -> void:
+	_selected = idx
+	_load_editor()
+
+
+func _on_add() -> void:
+	_selected = stage.add_character()
+	sync()
+
+
+func _on_remove() -> void:
+	if _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.remove_character(_selected)
+	_selected = min(_selected, stage.characters.size() - 1)
+	sync()
+
+
+func _on_name_changed(text: String) -> void:
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected]["name"] = text
+	_list.set_item_text(_selected, text if text != "" else "(unnamed)")
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_speed_changed(v: float) -> void:
+	_speed_label.text = "%d%%" % int(round(v))
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected]["speed"] = v
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_jump_changed(v: float) -> void:
+	_jump_label.text = "%d%%" % int(round(v))
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected]["jump"] = v
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_scale_changed(v: float) -> void:
+	_scale_label.text = "%.2f x" % v
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected]["scale"] = v
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_hat_selected(idx: int) -> void:
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	if idx < 0 or idx >= stage.HAT_OPTIONS.size():
+		return
+	stage.characters[_selected]["hat"] = stage.HAT_OPTIONS[idx]
+	stage.queue_redraw()
+	stage.save_config()
+	_refresh_preview()
+	stage.sync_slime_dialog()
+
+
+func _on_accessory_selected(idx: int) -> void:
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	if idx < 0 or idx >= stage.ACCESSORY_OPTIONS.size():
+		return
+	stage.characters[_selected]["accessory"] = stage.ACCESSORY_OPTIONS[idx]
+	stage.queue_redraw()
+	stage.save_config()
+	_refresh_preview()
+	stage.sync_slime_dialog()
+
+
+func _on_tag_scale_changed(v: float) -> void:
+	_tag_scale_label.text = "%d%%" % int(round(v * 100.0))
+	if _loading or stage == null:
+		return
+	stage.set_tag_scale(v)
+
+
+func _on_ouch_threshold_changed(v: float) -> void:
+	_ouch_label.text = "%d px/s" % int(round(v))
+	if _loading or stage == null:
+		return
+	stage.set_ouch_threshold(v)
+
+
+func _on_sprite_path_changed(text: String) -> void:
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected]["sprite"] = text
+	_update_sprite_controls()
+	_refresh_preview()
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_sprite_variant_path_changed(text: String, key: String) -> void:
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected][key] = text
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_sprite_blink_toggled(pressed: bool) -> void:
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected]["sprite_blink_on"] = pressed
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_sprite_ouch_toggled(pressed: bool) -> void:
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected]["sprite_ouch_on"] = pressed
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_sprite_happy_toggled(pressed: bool) -> void:
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected]["sprite_happy_on"] = pressed
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_browse_variant(key: String) -> void:
+	if _selected < 0 or _selected >= stage.characters.size():
+		return
+	_browse_target = key
+	var titles := {
+		"sprite": "Choose a character image",
+		"sprite_blink": "Choose a blink image",
+		"sprite_ouch": "Choose an ouch image",
+		"sprite_happy": "Choose a happy image",
+	}
+	_file_dialog.title = str(titles.get(key, "Choose a character image"))
+	var cur := str(stage.characters[_selected].get(key, ""))
+	if cur != "" and FileAccess.file_exists(cur):
+		_file_dialog.current_path = cur
+	_file_dialog.popup_centered()
+
+
+func _on_file_selected(path: String) -> void:
+	_set_sprite_variant(_browse_target, path)
+
+
+func _set_sprite_variant(key: String, path: String) -> void:
+	if _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected][key] = path
+	_loading = true
+	if key == "sprite":
+		_sprite_edit.text = path
+	elif key == "sprite_blink":
+		_sprite_blink_edit.text = path
+	elif key == "sprite_ouch":
+		_sprite_ouch_edit.text = path
+	elif key == "sprite_happy":
+		_sprite_happy_edit.text = path
+	_loading = false
+	if key == "sprite":
+		_update_sprite_controls()
+		_refresh_preview()
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_color_changed(key: String, color: Color) -> void:
+	if _loading or _selected < 0 or _selected >= stage.characters.size():
+		return
+	stage.characters[_selected][key] = color
+	stage.queue_redraw()
+	stage.save_config()
+	stage.sync_slime_dialog()
+
+
+func _on_bg_option(idx: int) -> void:
+	if _loading:
+		return
+	if idx < stage.KEY_PRESETS.size():
+		stage.set_key_color(stage.KEY_PRESETS[idx])
+		_loading = true
+		_bg_picker.color = stage.key_color
+		_loading = false
+
+
+func _on_bg_picker(color: Color) -> void:
+	if _loading:
+		return
+	stage.set_key_color(color)
+	_bg_option.select(stage.KEY_PRESETS.size())
+
+
+func _on_tags_label_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_tags_check.button_pressed = not _tags_check.button_pressed
+
+
+func _on_tags_toggled(pressed: bool) -> void:
+	if _loading:
+		return
+	stage.show_tags = pressed
+	stage.queue_redraw()
+	stage.save_config()

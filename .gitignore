@@ -1,0 +1,15 @@
+# Godot cache
+.godot/
+
+# Local workspace / agent state
+.harness/
+.local/
+AGENTS.md
+
+# Local scratch files
+.t.gd
+.td.*/
+*.tmp
+
+# Uncurated dev previews (docs/screenshots holds the documentation set)
+/*.png

@@ -1,0 +1,55 @@
+# ScreenToy
+
+[![Status: alpha](https://img.shields.io/badge/status-alpha-orange)](#alpha-notice)
+[![Godot 4.7.2](https://img.shields.io/badge/Godot-4.7.2-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+
+**A little chroma-key cast for your stream.**
+
+ScreenToy is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes — or your own custom sprites — along the bottom of a chroma-key stage. Capture the stage in OBS, key out the background, and let the little guys hang out over your stream or desktop.
+
+## Alpha notice
+
+**ScreenToy is alpha software and has not been released yet.** Expect rough edges, unfinished features, and breaking changes. The source is public so you can try it, poke at it, and follow along while it comes together.
+
+![ScreenToy stage with slimes, hats, speech bubbles, a box, and a ball](docs/screenshots/01-stage.png)
+
+## What it does
+
+- **Slimes and custom sprites** — procedural pixel slimes with adjustable name, speed, jump, scale, and body color, plus custom character sprites with optional blink, ouch, and happy variants.
+- **Hats and accessories** — Santa hats, Golden crowns, Ghastly Gibuses, and sunglasses. Custom sprites get a drag-to-place attachment editor with separate hat and accessory scale controls.
+- **Name tags and speech** — configurable name tags, editable global speech lines, speech bubbles, and top-of-screen announcements. Characters occasionally chatter on their own, or when you click them.
+- **Physics toys** — balls and boxes with adjustable physics. Characters hop, bounce, squish, collide, get dragged around, and bounce off each other.
+- **Windows 95 controls** — a tabbed control panel for global, character, and speaking settings, plus a separate Conductor window for firing stage events.
+- **Conductor events** — **Jump all**, **Test announcement**, and **Party mode** (colored spotlights, falling confetti, and temporary sunglasses for everyone).
+- **Chroma-key backgrounds** — green, blue, magenta, black, or a custom color, ready to key out in OBS or another recorder.
+
+![Party mode with spotlights, confetti, and sunglasses](docs/screenshots/02-party-mode.png)
+
+## Run from source
+
+You'll need [Godot 4.7.2](https://godotengine.org/) (the standard build is fine).
+
+```bash
+git clone https://github.com/magnopere/screentoy.git
+cd screentoy
+godot --path .
+```
+
+Add `-- --no-controls` to start with the control window hidden. Settings and characters are saved in Godot's user data directory as `screentoy_config.json`.
+
+To use it as an overlay, capture the ScreenToy stage window (or your display) in OBS and apply a chroma key that matches the stage background. ScreenToy does not include built-in OBS integration.
+
+## More screenshots and docs
+
+The full feature overview and screenshot gallery are in [docs/README.md](docs/README.md). The documentation screenshots live in [docs/screenshots](docs/screenshots).
+
+![Control panel with character settings and custom sprite attachments](docs/screenshots/05-control-panel-characters.png)
+
+## License
+
+MIT — see [LICENSE](LICENSE). Do whatever you like with it.
+
+---
+
+**Version 0.3** · 2026 custom.fish · Not released yet — alpha source only

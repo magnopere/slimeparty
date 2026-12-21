@@ -7,6 +7,7 @@ const AttachmentSelectorScript = preload("res://attachment_selector.gd")
 const CharacterPreviewScript = preload("res://character_preview.gd")
 
 var stage
+var embedded := false
 var _theme: Theme
 var _title_bar
 var _list: ItemList
@@ -106,7 +107,8 @@ func _ready() -> void:
 	_theme = Win95Theme.build_theme()
 	theme = _theme
 	add_theme_stylebox_override("panel", Win95Theme.frame_box())
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not embedded:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 	sync()
 	resized.connect(_queue_character_list_height_update)
@@ -128,8 +130,12 @@ func _build() -> void:
 	add_child(outer)
 
 	_title_bar = TitleBarScript.new()
-	_title_bar.title = "Slime Party Controls (detached)"
-	_title_bar.hint = "Hide (F1)"
+	if embedded:
+		_title_bar.title = "Slime Party Controls"
+		_title_bar.drag_target = self
+	else:
+		_title_bar.title = "Slime Party Controls (detached)"
+		_title_bar.hint = "Hide (F1)"
 	_title_bar.close_pressed.connect(_on_hide)
 	outer.add_child(_title_bar)
 
@@ -883,7 +889,10 @@ func _build() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_row.add_child(_status)
-	status_row.add_child(ResizeGripScript.new())
+	var grip = ResizeGripScript.new()
+	if embedded:
+		grip.target_control = self
+	status_row.add_child(grip)
 
 	_file_dialog = FileDialog.new()
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
@@ -1391,7 +1400,9 @@ func _on_accessory_scale_changed(v: float) -> void:
 # ---------------------------------------------------------------------------
 
 func _on_hide() -> void:
-	if stage != null and stage.control_window != null:
+	if embedded:
+		visible = false
+	elif stage != null and stage.control_window != null:
 		stage.control_window.hide()
 
 

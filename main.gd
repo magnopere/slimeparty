@@ -168,6 +168,10 @@ var ouch_threshold := 350.0
 var control_window: Window
 var conductor_window: Window
 var conductor_panel
+var stage_control_panel
+var stage_conductor_panel
+var conductor_status := "Ready"
+var _syncing_control_panels := false
 var about_dialog: PanelContainer
 var welcome_dialog: PanelContainer
 var party_mode_active := false
@@ -275,6 +279,7 @@ func _ready() -> void:
 	get_window().size_changed.connect(_on_stage_window_size_changed)
 	_create_conductor_window()
 	_create_context_menu()
+	_create_stage_panels()
 	_create_ball_dialog()
 	_create_box_dialog()
 	_create_slime_dialog()
@@ -329,8 +334,7 @@ func set_stage_view_mode(mode: String) -> void:
 		_windowed_position = win.position
 	stage_view_mode = mode
 	_apply_stage_view_mode()
-	if control_panel != null:
-		control_panel.sync_interface()
+	_sync_control_interfaces()
 
 
 func set_stage_window_size(new_size: Vector2i) -> void:
@@ -341,8 +345,7 @@ func set_stage_window_size(new_size: Vector2i) -> void:
 	stage_window_size = clamped
 	if stage_view_mode == "windowed":
 		_apply_stage_view_mode()
-	if control_panel != null:
-		control_panel.sync_window_size_fields()
+	_sync_control_interfaces()
 
 
 func _apply_stage_view_mode() -> void:
@@ -385,8 +388,57 @@ func _on_stage_window_size_changed() -> void:
 		_stage_grip.position = Vector2(get_viewport_rect().size) - _stage_grip.size
 	if stage_view_mode == "windowed":
 		stage_window_size = get_window().size
-		if control_panel != null:
-			control_panel.sync_window_size_fields()
+		_sync_control_interfaces()
+	_clamp_stage_panels()
+
+
+func _sync_control_panels() -> void:
+	if _syncing_control_panels:
+		return
+	_syncing_control_panels = true
+	# Embedded first, detached last: the detached panel is the precedence copy.
+	if stage_control_panel != null and is_instance_valid(stage_control_panel):
+		stage_control_panel.sync()
+	if control_panel != null and is_instance_valid(control_panel):
+		control_panel.sync()
+	_syncing_control_panels = false
+
+
+func _sync_control_interfaces() -> void:
+	if stage_control_panel != null and is_instance_valid(stage_control_panel):
+		stage_control_panel.sync_interface()
+	if control_panel != null and is_instance_valid(control_panel):
+		control_panel.sync_interface()
+
+
+func _sync_conductor_panels() -> void:
+	if stage_conductor_panel != null and is_instance_valid(stage_conductor_panel):
+		stage_conductor_panel.sync()
+	if conductor_panel != null and is_instance_valid(conductor_panel):
+		conductor_panel.sync()
+
+
+func _clamp_stage_panels() -> void:
+	var vs := get_viewport_rect().size
+	for panel in [stage_control_panel, stage_conductor_panel]:
+		if panel == null or not panel.visible:
+			continue
+		panel.position.x = clampf(panel.position.x, 0.0, maxf(0.0, vs.x - panel.size.x))
+		panel.position.y = clampf(panel.position.y, 0.0, maxf(0.0, vs.y - panel.size.y))
+
+
+func _create_stage_panels() -> void:
+	stage_control_panel = ControlPanelScript.new()
+	stage_control_panel.stage = self
+	stage_control_panel.embedded = true
+	stage_control_panel.visible = false
+	menu_layer.add_child(stage_control_panel)
+
+	stage_conductor_panel = ConductorPanelScript.new()
+	stage_conductor_panel.stage = self
+	stage_conductor_panel.embedded = true
+	stage_conductor_panel.visible = false
+	menu_layer.add_child(stage_conductor_panel)
 
 
 # ---------------------------------------------------------------------------
@@ -563,6 +615,8 @@ func set_party_mode(enabled: bool) -> void:
 		party_confetti.clear()
 		party_confetti_acc = 0.0
 		party_time = 0.0
+	conductor_status = "Party mode on." if enabled else "Party mode off."
+	_sync_conductor_panels()
 	queue_redraw()
 
 
@@ -695,6 +749,7 @@ func save_config() -> void:
 	var f := FileAccess.open(CONFIG_PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(out, "  "))
+	_sync_control_panels()
 
 
 func _load_config() -> bool:
@@ -1235,10 +1290,14 @@ func trigger_jump_all() -> void:
 	for c in characters:
 		c["vy"] = float(c["vy"]) + JUMP_ALL_IMPULSE
 	notify_environment("jump_all", {})
+	conductor_status = "Upward impulse applied."
+	_sync_conductor_panels()
 
 
 func trigger_test_announcement() -> void:
 	announce("This is a test announcement.")
+	conductor_status = "Announcement queued."
+	_sync_conductor_panels()
 
 
 func _start_hop(c: Dictionary, left: float, right: float) -> void:
@@ -1535,13 +1594,16 @@ func _unhandled_input(event: InputEvent) -> void:
 					_close_box_dialog()
 				elif slime_dialog != null and slime_dialog.visible:
 					_close_slime_dialog()
+				elif stage_conductor_panel != null and stage_conductor_panel.visible:
+					stage_conductor_panel.visible = false
+				elif stage_control_panel != null and stage_control_panel.visible:
+					stage_control_panel.visible = false
 				else:
 					get_tree().quit()
 			_:
 				return
 		_close_context_menu()
-		if control_panel != null:
-			control_panel.sync()
+		_sync_control_panels()
 		queue_redraw()
 
 
@@ -1634,6 +1696,8 @@ func _open_context_menu(pos: Vector2) -> void:
 			_menu_box.add_child(_menu_item("Delete box", _on_menu_delete_box))
 			_menu_box.add_child(_menu_item("Box settings...", _on_menu_box_settings))
 		_:
+			_menu_box.add_child(_menu_item("Open control panel", _on_menu_open_stage_controls))
+			_menu_box.add_child(_menu_item("Open conductor", _on_menu_open_stage_conductor))
 			_menu_box.add_child(_menu_item("Open control panel (detached)", _on_menu_open_controls))
 			_menu_box.add_child(_menu_item("Open conductor (detached)", _on_menu_open_conductor))
 			_menu_box.add_child(_menu_item("Spawn slime", _on_menu_spawn_slime))
@@ -1645,6 +1709,7 @@ func _open_context_menu(pos: Vector2) -> void:
 			exit_item.mouse_exited.connect(func(): exit_hover = false)
 			_menu_box.add_child(exit_item)
 	context_menu.visible = true
+	context_menu.move_to_front()
 	context_menu.size = context_menu.get_combined_minimum_size()
 	var vs := get_viewport_rect().size
 	var msize := context_menu.size
@@ -1660,18 +1725,48 @@ func _close_context_menu() -> void:
 		context_menu.visible = false
 
 
+func _on_menu_open_stage_controls() -> void:
+	_close_context_menu()
+	_show_stage_panel(stage_control_panel, Vector2i(1100, 690))
+
+
+func _on_menu_open_stage_conductor() -> void:
+	_close_context_menu()
+	_show_stage_panel(stage_conductor_panel, Vector2i(480, 300))
+
+
+func _show_stage_panel(panel: Control, default_size: Vector2i) -> void:
+	if panel == null:
+		return
+	panel.visible = true
+	var vs := get_viewport_rect().size
+	if not panel.has_meta("placed"):
+		panel.set_meta("placed", true)
+		var w: int = mini(default_size.x, maxi(320, int(vs.x) - 40))
+		var h: int = mini(default_size.y, maxi(240, int(vs.y) - 40))
+		panel.size = Vector2(w, h)
+		panel.position = Vector2(
+			maxf(0.0, (vs.x - panel.size.x) * 0.5),
+			maxf(0.0, (vs.y - panel.size.y) * 0.5)
+		)
+	if panel == stage_control_panel and stage_control_panel != null:
+		stage_control_panel.sync()
+	elif panel == stage_conductor_panel and stage_conductor_panel != null:
+		stage_conductor_panel.sync()
+
+
 func _on_menu_open_controls() -> void:
 	_close_context_menu()
 	if control_window != null:
 		control_window.show()
-	if control_panel != null:
-		control_panel.sync()
+	_sync_control_panels()
 
 
 func _on_menu_open_conductor() -> void:
 	_close_context_menu()
 	if conductor_window != null:
 		conductor_window.show()
+	_sync_conductor_panels()
 
 
 func _on_menu_about() -> void:

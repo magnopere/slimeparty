@@ -5,9 +5,12 @@ const TitleBarScript = preload("res://win95_titlebar.gd")
 const ResizeGripScript = preload("res://resize_grip.gd")
 
 var stage
+var embedded := false
 var _theme: Theme
+var _title_bar
 var _status: Label
 var _party_btn: Button
+var _loading := false
 
 
 func _ready() -> void:
@@ -15,8 +18,10 @@ func _ready() -> void:
 	_theme = Win95Theme.build_theme()
 	theme = _theme
 	add_theme_stylebox_override("panel", Win95Theme.frame_box())
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not embedded:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
+	sync()
 
 
 func _label_with(text: String, min_width: float) -> Label:
@@ -33,10 +38,14 @@ func _build() -> void:
 	outer.add_theme_constant_override("separation", 0)
 	add_child(outer)
 
-	var title_bar = TitleBarScript.new()
-	title_bar.title = "Slime Party Conductor (detached)"
-	title_bar.close_pressed.connect(_on_hide)
-	outer.add_child(title_bar)
+	_title_bar = TitleBarScript.new()
+	if embedded:
+		_title_bar.title = "Slime Party Conductor"
+		_title_bar.drag_target = self
+	else:
+		_title_bar.title = "Slime Party Conductor (detached)"
+	_title_bar.close_pressed.connect(_on_hide)
+	outer.add_child(_title_bar)
 
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -101,31 +110,44 @@ func _build() -> void:
 	status_row.add_child(_status)
 	var grip = ResizeGripScript.new()
 	grip.min_window_size = Vector2i(360, 220)
+	if embedded:
+		grip.target_control = self
 	status_row.add_child(grip)
 
 
-func _on_jump_all() -> void:
+func sync() -> void:
 	if stage == null:
 		return
+	_loading = true
+	if _party_btn != null:
+		_party_btn.set_pressed_no_signal(bool(stage.party_mode_active))
+	if _status != null:
+		_status.text = str(stage.conductor_status)
+	_loading = false
+
+
+func _on_jump_all() -> void:
+	if stage == null or _loading:
+		return
 	stage.trigger_jump_all()
-	_status.text = "Upward impulse applied."
 
 
 func _on_test_announcement() -> void:
-	if stage == null:
+	if stage == null or _loading:
 		return
 	stage.trigger_test_announcement()
-	_status.text = "Announcement queued."
 
 
 func _on_party_toggled(pressed: bool) -> void:
-	if stage == null:
+	if stage == null or _loading:
 		return
 	stage.set_party_mode(pressed)
-	_status.text = "Party mode on." if pressed else "Party mode off."
 
 
 func _on_hide() -> void:
+	if embedded:
+		visible = false
+		return
 	var win = get_window()
 	if win != null:
 		win.hide()

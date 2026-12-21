@@ -2,6 +2,7 @@ extends Control
 ## Bottom-right resize grip for a borderless floating window.
 
 var min_window_size := Vector2i(640, 440)
+var target_control: Control = null
 var _dragging := false
 var _start_mouse := Vector2.ZERO
 var _start_size := Vector2i.ZERO
@@ -29,20 +30,27 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed:
 			_dragging = true
 			_start_mouse = get_viewport().get_mouse_position()
-			_start_size = get_window().size
+			_start_size = Vector2i(target_control.size) if target_control != null else get_window().size
 			accept_event()
 		elif _dragging:
 			_dragging = false
 			accept_event()
 	elif event is InputEventMouseMotion and _dragging:
-		var win := get_window()
 		var delta := get_viewport().get_mouse_position() - _start_mouse
 		var target := Vector2i(_start_size.x + int(round(delta.x)), _start_size.y + int(round(delta.y)))
 		target.x = maxi(min_window_size.x, target.x)
 		target.y = maxi(min_window_size.y, target.y)
-		# Keep fixed size hints while floating; updating all three lets the
-		# borderless window resize without the compositor tiling it.
-		win.min_size = target
-		win.max_size = target
-		win.size = target
+		if target_control != null:
+			# In-stage panels resize within the stage viewport.
+			var available := get_viewport_rect().size - target_control.position
+			target.x = mini(target.x, maxi(min_window_size.x, int(available.x)))
+			target.y = mini(target.y, maxi(min_window_size.y, int(available.y)))
+			target_control.size = target
+		else:
+			var win := get_window()
+			# Keep fixed size hints while floating; updating all three lets the
+			# borderless window resize without the compositor tiling it.
+			win.min_size = target
+			win.max_size = target
+			win.size = target
 		accept_event()

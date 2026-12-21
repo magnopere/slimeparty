@@ -64,6 +64,8 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 
 The **Slime Party Controls (detached)** window is hidden at startup. Open it by pressing F1 or choosing **Open control panel (detached)** from the stage context menu. It is a resizable Win95-style panel with six main tabs. Its title bar has the close X with a `Hide (F1)` hint beside it, and F1 hides the window from the stage as well.
 
+The same panel can be opened inside the stage from the context menu (**Open control panel**). It uses the same controls, has a title without “(detached)”, can be dragged by its title bar and resized with its corner grip inside the stage, and mirrors the detached window in real time. If the two ever disagree, the detached window is treated as the precedence copy.
+
 - **Global:** Name tags toggle, Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
 - **Background:** switch between **Solid color**, **Animated**, and **Custom image**. Solid color offers Green, Blue, Magenta, Black, and Custom plus a color picker (best for chroma keying). Animated offers two environments: **Sky with clouds** (clouds drift in from off screen and cross the stage in both directions) and **Space with stars** (stars subtly change size and brightness as they twinkle). Custom image takes a PNG/JPG/WebP path (Browse/Clear) and can use **Centered fill** (preserve proportions, crop to fit) or **Stretch** (fill the stage directly).
 - **Characters:** character list on the left with its own scrollbar; the list's height adapts to the control window, and a square live preview sits under the list showing the selected character with all current appearance options (body/sprite, hat, accessory, attachment points, and scales). The selected character's options are on the right, split into sub-tabs:
@@ -79,7 +81,7 @@ The panel can be hidden with F1 from the stage or with its title bar X (labelled
 
 ### Conductor
 
-The **Slime Party Conductor (detached)** window is a separate resizable window for firing stage events:
+The **Slime Party Conductor (detached)** window is a separate resizable window for firing stage events. A matching in-stage conductor can be opened from the context menu (**Open conductor**); it is draggable and resizable inside the stage and mirrors the detached conductor’s party-mode toggle and status messages in real time.
 
 - **Jump all:** adds an upward impulse to every character's current vertical velocity. It also affects characters already in the air, and stacks if pressed repeatedly.
 - **Test announcement:** fires the test announcement message at the top of the stage.
@@ -92,7 +94,7 @@ The **Slime Party Conductor (detached)** window is a separate resizable window f
 
 ### Context menu and About
 
-Right-clicking empty stage background opens a context menu with **Open control panel (detached)**, **Open conductor (detached)**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
+Right-clicking empty stage background opens a context menu with **Open control panel**, **Open conductor**, **Open control panel (detached)**, **Open conductor (detached)**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
 
 The welcome splash shown at startup is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, and tagline. Below the blue panel is the tip: **Right-click the stage or press F1 to open the control panel.** It closes via OK, the X, Escape/Enter/Space, clicking outside, or F1/right-click (which also opens the control panel or menu); dismissing it fires a **Welcome to Slime Party!** announcement. On a fresh install the stage behind it shows Slimey on the clouds background from `saves/global/default.json`.
 
@@ -121,7 +123,7 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | --- | --- |
 | [01-stage.png](screenshots/01-stage.png) | The chroma-key stage with slimes, a custom sprite, name tags, hats, sunglasses, speech bubbles, a box, and a ball |
 | [02-party-mode.png](screenshots/02-party-mode.png) | Party mode: forced sunglasses, colored spotlights, and confetti |
-| [03-context-menu.png](screenshots/03-context-menu.png) | The background right-click menu |
+| [03-context-menu.png](screenshots/03-context-menu.png) | The background right-click menu with in-stage and detached panel options |
 | [04-control-panel-global.png](screenshots/04-control-panel-global.png) | Control panel, Global tab |
 | [05-control-panel-characters.png](screenshots/05-control-panel-characters.png) | Control panel, Characters tab with scrollable list, live square preview, and custom sprite editor |
 | [06-control-panel-speaking-lines.png](screenshots/06-control-panel-speaking-lines.png) | Control panel, Speaking → Lines |
@@ -139,6 +141,8 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | [18-welcome.png](screenshots/18-welcome.png) | Welcome splash over the default Slimey-on-clouds startup stage |
 | [19-startup-default.png](screenshots/19-startup-default.png) | Default startup stage at 1280×720: Slimey on the clouds background |
 | [20-interface-tab.png](screenshots/20-interface-tab.png) | Control panel Interface tab: render style and window size |
+| [21-in-stage-control-panel.png](screenshots/21-in-stage-control-panel.png) | Control panel opened inside the stage |
+| [22-in-stage-conductor.png](screenshots/22-in-stage-conductor.png) | Conductor opened inside the stage |
 
 ![Control panel with custom sprite attachments](screenshots/05-control-panel-characters.png)
 

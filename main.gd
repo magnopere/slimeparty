@@ -1500,6 +1500,26 @@ func _on_menu_box_settings() -> void:
 	_open_box_dialog(idx, pos)
 
 
+func _latest_changelog_lines() -> Array[String]:
+	var lines: Array[String] = []
+	if not FileAccess.file_exists("res://CHANGELOG.md"):
+		return lines
+	var f := FileAccess.open("res://CHANGELOG.md", FileAccess.READ)
+	if f == null:
+		return lines
+	var in_latest := false
+	while not f.eof_reached():
+		var line := f.get_line().strip_edges()
+		if line.begins_with("## "):
+			if in_latest:
+				break
+			in_latest = true
+			continue
+		if in_latest and line.begins_with("- "):
+			lines.append(line.substr(2).strip_edges())
+	return lines
+
+
 func _create_about_dialog() -> void:
 	about_dialog = PanelContainer.new()
 	about_dialog.theme = Win95Theme.build_theme()
@@ -1546,11 +1566,28 @@ func _create_about_dialog() -> void:
 	splash_box.add_child(tagline)
 
 	var version := Label.new()
-	version.text = "Version 0.3  •  2026 custom.fish"
+	var app_version := str(ProjectSettings.get_setting("application/config/version", "0.4"))
+	version.text = "Version %s  •  2026 custom.fish" % app_version
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	version.add_theme_font_size_override("font_size", 14)
 	version.add_theme_color_override("font_color", Color("a0e7e5"))
 	splash_box.add_child(version)
+
+	var changes := _latest_changelog_lines()
+	if not changes.is_empty():
+		var changes_heading := Label.new()
+		changes_heading.text = "Latest changes"
+		changes_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		changes_heading.add_theme_font_size_override("font_size", 13)
+		changes_heading.add_theme_color_override("font_color", Color("ffd166"))
+		splash_box.add_child(changes_heading)
+		for change in changes:
+			var change_label := Label.new()
+			change_label.text = "• " + change
+			change_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			change_label.add_theme_font_size_override("font_size", 12)
+			change_label.add_theme_color_override("font_color", Color("ffffff"))
+			splash_box.add_child(change_label)
 
 	var footer := HBoxContainer.new()
 	box.add_child(footer)

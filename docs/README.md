@@ -6,7 +6,8 @@
 
 The stage window is intended to be captured in OBS (or another recorder) and keyed out, leaving the characters over whatever is behind them. Its background is chroma-key green by default, with blue, magenta, black, and custom color options.
 
-- **Version:** 0.3 (alpha — not yet released)
+- **Version:** 0.4 (alpha — not yet released)
+- **Changelog:** [CHANGELOG.md](../CHANGELOG.md)
 - **By:** 2026 custom.fish
 - **Built with:** Godot 4.7.2 (GL Compatibility renderer)
 - **Style:** Windows 95-inspired control windows
@@ -87,7 +88,7 @@ The **Slime Party Conductor** window is a separate resizable window for firing s
 
 Right-clicking empty stage background opens a context menu with **Open control panel**, **Open conductor**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
 
-The About splash is a centered Win95-style dialog with a CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.3 • 2026 custom.fish**. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
+The About splash is a centered Win95-style dialog with a CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.4 • 2026 custom.fish**, followed by the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
 
 ### Persistence
 

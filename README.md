@@ -53,6 +53,8 @@ The full feature overview and screenshot gallery are in [docs/README.md](docs/RE
 
 MIT — see [LICENSE](LICENSE). Do whatever you like with it.
 
+Version history is in [CHANGELOG.md](CHANGELOG.md).
+
 ---
 
-**Version 0.3** · 2026 custom.fish · Not released yet — alpha source only
+**Version 0.4** · 2026 custom.fish · Not released yet — alpha source only

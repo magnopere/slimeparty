@@ -582,7 +582,7 @@ func _build() -> void:
 	_import_export_tab.add_child(export_heading)
 
 	var export_description := Label.new()
-	export_description.text = "Save your global settings to a simple JSON file in saves/global, or load a saved one. Character-specific files will live in saves/characters later."
+	export_description.text = "Save the current global settings and all character setups to a simple JSON file in saves/global, or load a saved one. Character-specific schema files will live in saves/characters later."
 	export_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	export_description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_import_export_tab.add_child(export_description)

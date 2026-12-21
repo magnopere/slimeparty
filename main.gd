@@ -456,6 +456,63 @@ func _apply_speech_font() -> void:
 # Persistence
 # ---------------------------------------------------------------------------
 
+func _character_save_dict(c: Dictionary) -> Dictionary:
+	return {
+		"name": str(c["name"]),
+		"speed": float(c["speed"]),
+		"jump": float(c["jump"]),
+		"scale": float(c["scale"]),
+		"body": (c["body"] as Color).to_html(false),
+		"sprite": str(c["sprite"]),
+		"sprite_blink": str(c.get("sprite_blink", "")),
+		"sprite_ouch": str(c.get("sprite_ouch", "")),
+		"sprite_blink_on": bool(c.get("sprite_blink_on", false)),
+		"sprite_ouch_on": bool(c.get("sprite_ouch_on", false)),
+		"sprite_happy": str(c.get("sprite_happy", "")),
+		"sprite_happy_on": bool(c.get("sprite_happy_on", false)),
+		"hat": str(c.get("hat", "")),
+		"accessory": str(c.get("accessory", "")),
+		"hat_x": float(c.get("hat_x", 0.5)),
+		"hat_y": float(c.get("hat_y", 0.12)),
+		"accessory_x": float(c.get("accessory_x", 0.5)),
+		"accessory_y": float(c.get("accessory_y", 0.42)),
+		"hat_scale": float(c.get("hat_scale", 1.0)),
+		"accessory_scale": float(c.get("accessory_scale", 1.0)),
+		"x": float(c["x"]),
+		"dir": float(c["dir"]),
+		"phase": float(c["phase"]),
+	}
+
+
+func _character_from_save_dict(item: Dictionary, width: float) -> Dictionary:
+	var c := _new_character_dict(width)
+	c["name"] = str(item.get("name", "Char"))
+	c["speed"] = clampf(float(item.get("speed", 100.0)), 20.0, 250.0)
+	c["jump"] = clampf(float(item.get("jump", 100.0)), 20.0, 250.0)
+	c["scale"] = clampf(float(item.get("scale", 1.0)), 0.5, 2.0)
+	# body falls back to the old shirt color for older saves.
+	c["body"] = Color.from_string(str(item.get("body", item.get("shirt", ""))), c["body"])
+	c["sprite"] = str(item.get("sprite", ""))
+	c["sprite_blink"] = str(item.get("sprite_blink", ""))
+	c["sprite_ouch"] = str(item.get("sprite_ouch", ""))
+	c["sprite_blink_on"] = bool(item.get("sprite_blink_on", false))
+	c["sprite_ouch_on"] = bool(item.get("sprite_ouch_on", false))
+	c["sprite_happy"] = str(item.get("sprite_happy", ""))
+	c["sprite_happy_on"] = bool(item.get("sprite_happy_on", false))
+	c["hat"] = str(item.get("hat", ""))
+	c["accessory"] = str(item.get("accessory", ""))
+	c["hat_x"] = clampf(float(item.get("hat_x", 0.5)), 0.0, 1.0)
+	c["hat_y"] = clampf(float(item.get("hat_y", 0.12)), 0.0, 1.0)
+	c["accessory_x"] = clampf(float(item.get("accessory_x", 0.5)), 0.0, 1.0)
+	c["accessory_y"] = clampf(float(item.get("accessory_y", 0.42)), 0.0, 1.0)
+	c["hat_scale"] = clampf(float(item.get("hat_scale", 1.0)), 0.25, 3.0)
+	c["accessory_scale"] = clampf(float(item.get("accessory_scale", 1.0)), 0.25, 3.0)
+	c["x"] = clampf(float(item.get("x", c["x"])), 50.0, maxf(60.0, width - 50.0))
+	c["dir"] = -1.0 if float(item.get("dir", 1.0)) < 0.0 else 1.0
+	c["phase"] = float(item.get("phase", c["phase"]))
+	return c
+
+
 func save_config() -> void:
 	var out := {
 		"version": 2,
@@ -471,31 +528,7 @@ func save_config() -> void:
 		"characters": [],
 	}
 	for c in characters:
-		out["characters"].append({
-			"name": str(c["name"]),
-			"speed": float(c["speed"]),
-			"jump": float(c["jump"]),
-			"scale": float(c["scale"]),
-			"body": (c["body"] as Color).to_html(false),
-			"sprite": str(c["sprite"]),
-			"sprite_blink": str(c.get("sprite_blink", "")),
-			"sprite_ouch": str(c.get("sprite_ouch", "")),
-			"sprite_blink_on": bool(c.get("sprite_blink_on", false)),
-			"sprite_ouch_on": bool(c.get("sprite_ouch_on", false)),
-			"sprite_happy": str(c.get("sprite_happy", "")),
-			"sprite_happy_on": bool(c.get("sprite_happy_on", false)),
-			"hat": str(c.get("hat", "")),
-			"accessory": str(c.get("accessory", "")),
-			"hat_x": float(c.get("hat_x", 0.5)),
-			"hat_y": float(c.get("hat_y", 0.12)),
-			"accessory_x": float(c.get("accessory_x", 0.5)),
-			"accessory_y": float(c.get("accessory_y", 0.42)),
-			"hat_scale": float(c.get("hat_scale", 1.0)),
-			"accessory_scale": float(c.get("accessory_scale", 1.0)),
-			"x": float(c["x"]),
-			"dir": float(c["dir"]),
-			"phase": float(c["phase"]),
-		})
+		out["characters"].append(_character_save_dict(c))
 	var f := FileAccess.open(CONFIG_PATH, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(out, "  "))
@@ -531,34 +564,8 @@ func _load_config() -> bool:
 	var arr = parsed.get("characters", [])
 	if typeof(arr) == TYPE_ARRAY:
 		for item in arr:
-			if typeof(item) != TYPE_DICTIONARY:
-				continue
-			var c := _new_character_dict(width)
-			c["name"] = str(item.get("name", "Char"))
-			c["speed"] = clampf(float(item.get("speed", 100.0)), 20.0, 250.0)
-			c["jump"] = clampf(float(item.get("jump", 100.0)), 20.0, 250.0)
-			c["scale"] = clampf(float(item.get("scale", 1.0)), 0.5, 2.0)
-			# body falls back to the old shirt color for older saves.
-			c["body"] = Color.from_string(str(item.get("body", item.get("shirt", ""))), c["body"])
-			c["sprite"] = str(item.get("sprite", ""))
-			c["sprite_blink"] = str(item.get("sprite_blink", ""))
-			c["sprite_ouch"] = str(item.get("sprite_ouch", ""))
-			c["sprite_blink_on"] = bool(item.get("sprite_blink_on", false))
-			c["sprite_ouch_on"] = bool(item.get("sprite_ouch_on", false))
-			c["sprite_happy"] = str(item.get("sprite_happy", ""))
-			c["sprite_happy_on"] = bool(item.get("sprite_happy_on", false))
-			c["hat"] = str(item.get("hat", ""))
-			c["accessory"] = str(item.get("accessory", ""))
-			c["hat_x"] = clampf(float(item.get("hat_x", 0.5)), 0.0, 1.0)
-			c["hat_y"] = clampf(float(item.get("hat_y", 0.12)), 0.0, 1.0)
-			c["accessory_x"] = clampf(float(item.get("accessory_x", 0.5)), 0.0, 1.0)
-			c["accessory_y"] = clampf(float(item.get("accessory_y", 0.42)), 0.0, 1.0)
-			c["hat_scale"] = clampf(float(item.get("hat_scale", 1.0)), 0.25, 3.0)
-			c["accessory_scale"] = clampf(float(item.get("accessory_scale", 1.0)), 0.25, 3.0)
-			c["x"] = clampf(float(item.get("x", c["x"])), 50.0, maxf(60.0, width - 50.0))
-			c["dir"] = -1.0 if float(item.get("dir", 1.0)) < 0.0 else 1.0
-			c["phase"] = float(item.get("phase", c["phase"]))
-			characters.append(c)
+			if typeof(item) == TYPE_DICTIONARY:
+				characters.append(_character_from_save_dict(item, width))
 	return true
 
 
@@ -600,9 +607,12 @@ func list_global_config_files() -> Array[String]:
 
 
 func _global_config_data() -> Dictionary:
+	var saved_characters: Array = []
+	for c in characters:
+		saved_characters.append(_character_save_dict(c))
 	return {
 		"format": "slimeparty-global",
-		"version": 1,
+		"version": 2,
 		"key_color": key_color.to_html(false),
 		"tag_scale": tag_scale,
 		"show_tags": show_tags,
@@ -612,6 +622,7 @@ func _global_config_data() -> Dictionary:
 		"speech_duration": speech_duration,
 		"speech_font": speech_font_index,
 		"tag_font": tag_font_index,
+		"characters": saved_characters,
 	}
 
 
@@ -656,11 +667,36 @@ func load_global_config(raw_name: String) -> Dictionary:
 	speech_duration = clampf(float(data.get("speech_duration", speech_duration)), 1.0, 10.0)
 	speech_font_index = clampi(int(data.get("speech_font", speech_font_index)), 0, SPEECH_FONT_PATHS.size() - 1)
 	tag_font_index = clampi(int(data.get("tag_font", tag_font_index)), 0, SPEECH_FONT_PATHS.size() - 1)
+	var restored_characters := -1
+	if data.has("characters") and typeof(data["characters"]) == TYPE_ARRAY:
+		if slime_dialog != null and slime_dialog.visible:
+			_close_slime_dialog()
+		if ball_dialog != null and ball_dialog.visible:
+			_close_ball_dialog()
+		if box_dialog != null and box_dialog.visible:
+			_close_box_dialog()
+		drag_index = -1
+		drag_ball_index = -1
+		drag_box_index = -1
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+		characters.clear()
+		overlay_events.clear()
+		announce_queue.clear()
+		var width := _stage_width()
+		for item in data["characters"]:
+			if typeof(item) == TYPE_DICTIONARY:
+				characters.append(_character_from_save_dict(item, width))
+		restored_characters = characters.size()
 	_apply_tag_font()
 	_apply_speech_font()
 	queue_redraw()
 	save_config()
-	return {"ok": true, "file": file_name, "message": "Loaded saves/global/%s." % file_name}
+	var load_message := "Loaded saves/global/%s." % file_name
+	if restored_characters >= 0:
+		load_message = "Loaded saves/global/%s (%d characters)." % [file_name, restored_characters]
+	else:
+		load_message = "Loaded saves/global/%s (global settings only; no characters in file)." % file_name
+	return {"ok": true, "file": file_name, "message": load_message}
 
 
 func _exit_tree() -> void:

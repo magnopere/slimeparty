@@ -64,7 +64,7 @@ The **Slime Party Controls** window is a resizable Win95-style panel with four m
 - **Speaking:** two sub-tabs:
   - **Lines:** the global voice-line list editor.
   - **Settings:** bubble scale, bubble time, and speech font.
-- **Import/Export:** save the current global settings to a simple JSON file in `saves/global/`, or load a previously saved file. Saved global configs are listed in the tab; clicking a file fills in its name, and double-clicking it loads it. Only global settings are included right now (no characters). `saves/characters/` is created for future character-specific config files.
+- **Import/Export:** save the current global settings and all character setups to a simple JSON file in `saves/global/`, or load a previously saved file. Saved global configs are listed in the tab; clicking a file fills in its name, and double-clicking it loads it. `saves/characters/` is created for future reusable character-specific schema files.
 
 The panel has a Hide (F1) button and can also be hidden with F1 from the stage.
 
@@ -94,9 +94,9 @@ Settings and character data are saved to `user://slimeparty_config.json` in the 
 Global settings can also be saved and loaded as simple JSON files in a `saves/` folder in the project directory:
 
 - `saves/global/` — global config files (Import/Export tab)
-- `saves/characters/` — reserved for character-specific config files later
+- `saves/characters/` — reserved for reusable character-specific schema files later
 
-Export files contain only global settings: background color, name tag settings, ouch speed, speech lines, bubble scale/time/font, and name tag font. Local save files under `saves/` are gitignored.
+Global export files contain the background color, name tag settings, ouch speed, speech lines, bubble scale/time/font, name tag font, and every character setup (names, stats, colors, hats, accessories, attachment points/scales, sprite paths, and variants). Local save files under `saves/` are gitignored. Older global-only files still load their global settings but leave the current characters alone.
 
 ## Screenshots
 

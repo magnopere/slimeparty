@@ -34,7 +34,7 @@ func _build() -> void:
 	add_child(outer)
 
 	var title_bar = TitleBarScript.new()
-	title_bar.title = "ScreenToy Conductor"
+	title_bar.title = "Slime Party Conductor"
 	title_bar.close_pressed.connect(_on_hide)
 	outer.add_child(title_bar)
 

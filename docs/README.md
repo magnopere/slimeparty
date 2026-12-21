@@ -1,6 +1,6 @@
-# ScreenToy
+# Slime Party
 
-**ScreenToy** is a small desktop toy for streams, recordings, and desktop overlays. It puts pixel-art slimes — or your own custom character sprites — along the bottom of a chroma-key stage. They hop, idle, talk, wear hats and accessories, and can be poked, dragged, bounced, and celebrated.
+**Slime Party** is a small desktop toy for streams, recordings, and desktop overlays. It puts pixel-art slimes — or your own custom character sprites — along the bottom of a chroma-key stage. They hop, idle, talk, wear hats and accessories, and can be poked, dragged, bounced, and celebrated.
 
 The stage window is intended to be captured in OBS (or another recorder) and keyed out, leaving the characters over whatever is behind them. Its background is chroma-key green by default, with blue, magenta, black, and custom color options.
 
@@ -9,7 +9,7 @@ The stage window is intended to be captured in OBS (or another recorder) and key
 - **Built with:** Godot 4.7.2 (GL Compatibility renderer)
 - **Style:** Windows 95-inspired control windows
 
-![ScreenToy stage](screenshots/01-stage.png)
+![Slime Party stage](screenshots/01-stage.png)
 
 ## What's in the box
 
@@ -55,7 +55,7 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 
 ### Control panel
 
-The **ScreenToy Controls** window is a resizable Win95-style panel with three main tabs, plus a top bar for the background color/preset and the Name tags toggle.
+The **Slime Party Controls** window is a resizable Win95-style panel with three main tabs, plus a top bar for the background color/preset and the Name tags toggle.
 
 - **Global:** Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
 - **Characters:** character list and the per-character editor described above.
@@ -67,7 +67,7 @@ The panel has a Hide (F1) button and can also be hidden with F1 from the stage.
 
 ### Conductor
 
-The **ScreenToy Conductor** window is a separate resizable window for firing stage events:
+The **Slime Party Conductor** window is a separate resizable window for firing stage events:
 
 - **Jump all:** adds an upward impulse to every character's current vertical velocity. It also affects characters already in the air, and stacks if pressed repeatedly.
 - **Test announcement:** fires the test announcement message at the top of the stage.
@@ -82,11 +82,11 @@ The **ScreenToy Conductor** window is a separate resizable window for firing sta
 
 Right-clicking empty stage background opens a context menu with **Open control panel**, **Open conductor**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
 
-The About splash is a centered Win95-style dialog with a CRT-and-slime logo, the ScreenToy title, tagline, and version line **Version 0.3 • 2026 custom.fish**. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
+The About splash is a centered Win95-style dialog with a CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.3 • 2026 custom.fish**. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
 
 ### Persistence
 
-Settings and character data are saved to `user://screentoy_config.json` in the Godot user data directory. This includes global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
+Settings and character data are saved to `user://slime_party_config.json` in the Godot user data directory. This includes global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
 
 ## Screenshots
 

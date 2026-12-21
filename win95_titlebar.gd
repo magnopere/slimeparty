@@ -11,7 +11,7 @@ const OUTER_SHADE := Color("8e8e8e")
 const DARK := Color("000000")
 const NAVY := Color("000080")
 
-var title := "ScreenToy Controls"
+var title := "Slime Party Controls"
 var drag_target: Control
 var _close_down := false
 var _dragging := false

@@ -98,7 +98,7 @@ func _build() -> void:
 	add_child(outer)
 
 	_title_bar = TitleBarScript.new()
-	_title_bar.title = "ScreenToy Controls"
+	_title_bar.title = "Slime Party Controls"
 	_title_bar.close_pressed.connect(_on_hide)
 	outer.add_child(_title_bar)
 

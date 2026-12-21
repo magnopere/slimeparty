@@ -1,6 +1,6 @@
 extends Node2D
 
-const CONFIG_PATH := "user://screentoy_config.json"
+const CONFIG_PATH := "user://slime_party_config.json"
 const ControlPanelScript = preload("res://control_panel.gd")
 const ConductorPanelScript = preload("res://conductor_panel.gd")
 const Win95Theme = preload("res://win95_theme.gd")
@@ -230,7 +230,7 @@ var _slime_file_target := "sprite"
 
 func _ready() -> void:
 	rng.seed = 20261220
-	get_window().title = "ScreenToy Stage"
+	get_window().title = "Slime Party Stage"
 	var loaded := _load_config()
 	if not loaded:
 		for i in 9:
@@ -258,7 +258,7 @@ func _stage_width() -> float:
 
 func _create_control_window() -> void:
 	control_window = Window.new()
-	control_window.title = "ScreenToy Controls"
+	control_window.title = "Slime Party Controls"
 	control_window.size = Vector2i(1100, 690)
 	control_window.borderless = true
 	control_window.unresizable = true
@@ -272,7 +272,7 @@ func _create_control_window() -> void:
 
 func _create_conductor_window() -> void:
 	conductor_window = Window.new()
-	conductor_window.title = "ScreenToy Conductor"
+	conductor_window.title = "Slime Party Conductor"
 	conductor_window.size = Vector2i(480, 300)
 	conductor_window.borderless = true
 	conductor_window.unresizable = true
@@ -1285,7 +1285,7 @@ func _create_about_dialog() -> void:
 	about_dialog.add_child(box)
 
 	var bar := TitleBarScript.new()
-	bar.title = "About ScreenToy"
+	bar.title = "About Slime Party"
 	bar.drag_target = about_dialog
 	bar.close_pressed.connect(_close_about_dialog)
 	box.add_child(bar)
@@ -1304,7 +1304,7 @@ func _create_about_dialog() -> void:
 	splash_box.add_child(logo)
 
 	var title := Label.new()
-	title.text = "ScreenToy"
+	title.text = "Slime Party"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 44)
 	title.add_theme_color_override("font_color", Color("ffd166"))

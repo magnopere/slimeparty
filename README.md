@@ -1,4 +1,4 @@
-# ScreenToy
+# Slime Party
 
 [![Status: alpha](https://img.shields.io/badge/status-alpha-orange)](#alpha-notice)
 [![Godot 4.7.2](https://img.shields.io/badge/Godot-4.7.2-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org/)
@@ -6,13 +6,13 @@
 
 **A little chroma-key cast for your stream.**
 
-ScreenToy is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes — or your own custom sprites — along the bottom of a chroma-key stage. Capture the stage in OBS, key out the background, and let the little guys hang out over your stream or desktop.
+Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes — or your own custom sprites — along the bottom of a chroma-key stage. Capture the stage in OBS, key out the background, and let the little guys hang out over your stream or desktop.
 
 ## Alpha notice
 
-**ScreenToy is alpha software and has not been released yet.** Expect rough edges, unfinished features, and breaking changes. The source is public so you can try it, poke at it, and follow along while it comes together.
+**Slime Party is alpha software and has not been released yet.** Expect rough edges, unfinished features, and breaking changes. The source is public so you can try it, poke at it, and follow along while it comes together.
 
-![ScreenToy stage with slimes, hats, speech bubbles, a box, and a ball](docs/screenshots/01-stage.png)
+![Slime Party stage with slimes, hats, speech bubbles, a box, and a ball](docs/screenshots/01-stage.png)
 
 ## What it does
 
@@ -31,14 +31,14 @@ ScreenToy is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes — 
 You'll need [Godot 4.7.2](https://godotengine.org/) (the standard build is fine).
 
 ```bash
-git clone https://github.com/magnopere/screentoy.git
-cd screentoy
+git clone https://github.com/magnopere/slime-party.git
+cd slime-party
 godot --path .
 ```
 
-Add `-- --no-controls` to start with the control window hidden. Settings and characters are saved in Godot's user data directory as `screentoy_config.json`.
+Add `-- --no-controls` to start with the control window hidden. Settings and characters are saved in Godot's user data directory as `slime_party_config.json`.
 
-To use it as an overlay, capture the ScreenToy stage window (or your display) in OBS and apply a chroma key that matches the stage background. ScreenToy does not include built-in OBS integration.
+To use it as an overlay, capture the Slime Party stage window (or your display) in OBS and apply a chroma key that matches the stage background. Slime Party does not include built-in OBS integration.
 
 ## More screenshots and docs
 

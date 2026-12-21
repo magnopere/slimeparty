@@ -1,5 +1,7 @@
 # Slime Party
 
+<img src="icon.png" alt="Slime Party app icon" width="144" align="right">
+
 [![Status: alpha](https://img.shields.io/badge/status-alpha-orange)](#alpha-notice)
 [![Godot 4.7.2](https://img.shields.io/badge/Godot-4.7.2-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)

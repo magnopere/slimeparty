@@ -1,5 +1,7 @@
 # Slime Party
 
+<img src="../icon.png" alt="Slime Party app icon" width="128" align="right">
+
 **Slime Party** is a small desktop toy for streams, recordings, and desktop overlays. It puts pixel-art slimes — or your own custom character sprites — along the bottom of a chroma-key stage. They hop, idle, talk, wear hats and accessories, and can be poked, dragged, bounced, and celebrated.
 
 The stage window is intended to be captured in OBS (or another recorder) and keyed out, leaving the characters over whatever is behind them. Its background is chroma-key green by default, with blue, magenta, black, and custom color options.

@@ -27,6 +27,7 @@ var _global_tab: VBoxContainer
 var _background_tab: VBoxContainer
 var _characters_tab: VBoxContainer
 var _lines_tab: VBoxContainer
+var _interface_tab: VBoxContainer
 var _import_export_tab: VBoxContainer
 var _export_name_edit: LineEdit
 var _export_file_list: ItemList
@@ -34,6 +35,7 @@ var _tab_global: Button
 var _tab_background: Button
 var _tab_characters: Button
 var _tab_lines: Button
+var _tab_interface: Button
 var _tab_import_export: Button
 var _tag_font_option: OptionButton
 var _lines_list: ItemList
@@ -88,6 +90,10 @@ var _bg_image_section: VBoxContainer
 var _bg_image_edit: LineEdit
 var _bg_image_fit_option: OptionButton
 var _background_file_dialog: FileDialog
+var _stage_mode_option: OptionButton
+var _window_size_row: HBoxContainer
+var _window_width_edit: LineEdit
+var _window_height_edit: LineEdit
 var _tags_check: CheckBox
 var _file_dialog: FileDialog
 var _status: Label
@@ -159,7 +165,7 @@ func _build() -> void:
 	_tab_global.button_group = tab_group
 	_tab_global.button_pressed = true
 	_tab_global.focus_mode = Control.FOCUS_NONE
-	_tab_global.custom_minimum_size.x = 120
+	_tab_global.custom_minimum_size.x = 100
 	_tab_global.toggled.connect(_on_tab_toggled.bind("global"))
 	tabs.add_child(_tab_global)
 	_tab_background = Button.new()
@@ -167,7 +173,7 @@ func _build() -> void:
 	_tab_background.toggle_mode = true
 	_tab_background.button_group = tab_group
 	_tab_background.focus_mode = Control.FOCUS_NONE
-	_tab_background.custom_minimum_size.x = 120
+	_tab_background.custom_minimum_size.x = 100
 	_tab_background.toggled.connect(_on_tab_toggled.bind("background"))
 	tabs.add_child(_tab_background)
 	_tab_characters = Button.new()
@@ -175,7 +181,7 @@ func _build() -> void:
 	_tab_characters.toggle_mode = true
 	_tab_characters.button_group = tab_group
 	_tab_characters.focus_mode = Control.FOCUS_NONE
-	_tab_characters.custom_minimum_size.x = 120
+	_tab_characters.custom_minimum_size.x = 100
 	_tab_characters.toggled.connect(_on_tab_toggled.bind("characters"))
 	tabs.add_child(_tab_characters)
 	_tab_lines = Button.new()
@@ -183,15 +189,23 @@ func _build() -> void:
 	_tab_lines.toggle_mode = true
 	_tab_lines.button_group = tab_group
 	_tab_lines.focus_mode = Control.FOCUS_NONE
-	_tab_lines.custom_minimum_size.x = 120
+	_tab_lines.custom_minimum_size.x = 100
 	_tab_lines.toggled.connect(_on_tab_toggled.bind("speaking"))
 	tabs.add_child(_tab_lines)
+	_tab_interface = Button.new()
+	_tab_interface.text = "Interface"
+	_tab_interface.toggle_mode = true
+	_tab_interface.button_group = tab_group
+	_tab_interface.focus_mode = Control.FOCUS_NONE
+	_tab_interface.custom_minimum_size.x = 100
+	_tab_interface.toggled.connect(_on_tab_toggled.bind("interface"))
+	tabs.add_child(_tab_interface)
 	_tab_import_export = Button.new()
 	_tab_import_export.text = "Import/Export"
 	_tab_import_export.toggle_mode = true
 	_tab_import_export.button_group = tab_group
 	_tab_import_export.focus_mode = Control.FOCUS_NONE
-	_tab_import_export.custom_minimum_size.x = 120
+	_tab_import_export.custom_minimum_size.x = 100
 	_tab_import_export.toggled.connect(_on_tab_toggled.bind("import_export"))
 	tabs.add_child(_tab_import_export)
 
@@ -212,6 +226,10 @@ func _build() -> void:
 	_lines_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_lines_tab.visible = false
 	root.add_child(_lines_tab)
+	_interface_tab = VBoxContainer.new()
+	_interface_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_interface_tab.visible = false
+	root.add_child(_interface_tab)
 	_import_export_tab = VBoxContainer.new()
 	_import_export_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_import_export_tab.visible = false
@@ -759,6 +777,56 @@ func _build() -> void:
 	_speech_font_option.item_selected.connect(_on_speech_font_selected)
 	font_row.add_child(_speech_font_option)
 
+	# ---- interface tab ----
+	var interface_heading := Label.new()
+	interface_heading.text = "Interface"
+	interface_heading.add_theme_font_size_override("font_size", 20)
+	_interface_tab.add_child(interface_heading)
+
+	var interface_hint := Label.new()
+	interface_hint.text = "Interface settings are session-only and are not saved to config."
+	interface_hint.add_theme_font_size_override("font_size", 12)
+	_interface_tab.add_child(interface_hint)
+
+	var stage_mode_row := HBoxContainer.new()
+	stage_mode_row.add_theme_constant_override("separation", 10)
+	_interface_tab.add_child(stage_mode_row)
+	stage_mode_row.add_child(_label_with("Render style", 104))
+	_stage_mode_option = OptionButton.new()
+	for mode_label in stage.STAGE_VIEW_MODE_LABELS:
+		_stage_mode_option.add_item(mode_label)
+	_stage_mode_option.item_selected.connect(_on_stage_mode_selected)
+	stage_mode_row.add_child(_stage_mode_option)
+
+	_window_size_row = HBoxContainer.new()
+	_window_size_row.add_theme_constant_override("separation", 10)
+	_interface_tab.add_child(_window_size_row)
+	_window_size_row.add_child(_label_with("Window size", 104))
+	_window_width_edit = LineEdit.new()
+	_window_width_edit.custom_minimum_size.x = 80
+	_window_width_edit.max_length = 5
+	_window_width_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_window_width_edit.placeholder_text = "Width"
+	_window_width_edit.text_submitted.connect(_on_window_size_submitted)
+	_window_size_row.add_child(_window_width_edit)
+	var size_x_label := Label.new()
+	size_x_label.text = "x"
+	_window_size_row.add_child(size_x_label)
+	_window_height_edit = LineEdit.new()
+	_window_height_edit.custom_minimum_size.x = 80
+	_window_height_edit.max_length = 5
+	_window_height_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_window_height_edit.placeholder_text = "Height"
+	_window_height_edit.text_submitted.connect(_on_window_size_submitted)
+	_window_size_row.add_child(_window_height_edit)
+	var size_px_label := Label.new()
+	size_px_label.text = "pixels"
+	_window_size_row.add_child(size_px_label)
+	var size_apply_btn := Button.new()
+	size_apply_btn.text = "Apply"
+	size_apply_btn.pressed.connect(_on_window_size_apply_pressed)
+	_window_size_row.add_child(size_apply_btn)
+
 	# ---- import / export tab ----
 	var export_heading := Label.new()
 	export_heading.text = "Global config"
@@ -894,6 +962,7 @@ func sync() -> void:
 	var fit_idx: int = stage.BACKGROUND_IMAGE_FITS.find(stage.background_image_fit)
 	_bg_image_fit_option.select(maxi(0, fit_idx))
 	_update_background_sections()
+	sync_interface()
 	_tags_check.button_pressed = stage.show_tags
 	_tag_scale_slider.value = stage.tag_scale
 	_tag_scale_label.text = "%d%%" % int(round(float(stage.tag_scale) * 100.0))
@@ -948,6 +1017,7 @@ func _on_tab_toggled(pressed: bool, tab: String) -> void:
 	_background_tab.visible = tab == "background"
 	_characters_tab.visible = tab == "characters"
 	_lines_tab.visible = tab == "speaking"
+	_interface_tab.visible = tab == "interface"
 	_import_export_tab.visible = tab == "import_export"
 	if tab == "characters":
 		_queue_character_list_height_update()
@@ -1538,6 +1608,59 @@ func _on_color_changed(key: String, color: Color) -> void:
 	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
+
+
+func sync_interface() -> void:
+	if stage == null or _stage_mode_option == null:
+		return
+	var mode_idx: int = stage.STAGE_VIEW_MODES.find(stage.stage_view_mode)
+	_stage_mode_option.select(maxi(0, mode_idx))
+	sync_window_size_fields()
+	_update_interface_sections()
+
+
+func sync_window_size_fields() -> void:
+	if stage == null or _window_width_edit == null:
+		return
+	var sz: Vector2i = stage.get_window().size
+	_window_width_edit.text = str(sz.x)
+	_window_height_edit.text = str(sz.y)
+
+
+func _update_interface_sections() -> void:
+	if stage == null or _window_size_row == null:
+		return
+	_window_size_row.visible = stage.stage_view_mode == "windowed"
+
+
+func _on_stage_mode_selected(idx: int) -> void:
+	if _loading or stage == null:
+		return
+	if idx < 0 or idx >= stage.STAGE_VIEW_MODES.size():
+		return
+	stage.set_stage_view_mode(stage.STAGE_VIEW_MODES[idx])
+	_update_interface_sections()
+	sync_window_size_fields()
+
+
+func _on_window_size_apply_pressed() -> void:
+	_apply_window_size_from_fields()
+
+
+func _on_window_size_submitted(_text: String) -> void:
+	_apply_window_size_from_fields()
+
+
+func _apply_window_size_from_fields() -> void:
+	if stage == null:
+		return
+	var w := _window_width_edit.text.strip_edges()
+	var h := _window_height_edit.text.strip_edges()
+	if not w.is_valid_int() or not h.is_valid_int():
+		sync_window_size_fields()
+		return
+	stage.set_stage_window_size(Vector2i(int(w), int(h)))
+	sync_window_size_fields()
 
 
 func _update_background_sections() -> void:

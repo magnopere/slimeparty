@@ -21,6 +21,11 @@ const KEY_PRESETS: Array[Color] = [
 	Color(1.0, 0.0, 1.0),   # magenta
 	Color(0.0, 0.0, 0.0),   # black
 ]
+const STAGE_VIEW_MODES: Array[String] = ["windowed", "fullscreen", "borderless_fullscreen"]
+const STAGE_VIEW_MODE_LABELS: Array[String] = ["Windowed", "Full screen", "Borderless window full screen"]
+const DEFAULT_STAGE_WINDOW_SIZE := Vector2i(1280, 720)
+const MIN_STAGE_WINDOW_SIZE := Vector2i(640, 360)
+const MAX_STAGE_WINDOW_SIZE := Vector2i(7680, 4320)
 const BACKGROUND_MODES: Array[String] = ["solid", "animated", "image"]
 const BACKGROUND_MODE_LABELS: Array[String] = ["Solid color", "Animated", "Custom image"]
 const BACKGROUND_ENVIRONMENTS: Array[String] = ["sky", "space"]
@@ -142,6 +147,9 @@ const BALL_COLORS: Array[Color] = [
 ]
 
 var rng := RandomNumberGenerator.new()
+var stage_view_mode := "windowed"
+var stage_window_size := DEFAULT_STAGE_WINDOW_SIZE
+var _windowed_position := Vector2i(-1, -1)
 var key_color := Color(0.0, 1.0, 0.0)
 var background_mode := "solid"
 var background_environment := "sky"
@@ -250,6 +258,10 @@ var _slime_file_target := "sprite"
 func _ready() -> void:
 	rng.seed = 20261220
 	get_window().title = "Slime Party Stage"
+	get_window().borderless = true
+	get_window().unresizable = true
+	_windowed_position = get_window().position
+	_apply_stage_view_mode()
 	var loaded := _load_config()
 	if not loaded:
 		if not _load_default_startup_config():
@@ -260,6 +272,7 @@ func _ready() -> void:
 	_apply_tag_font()
 	_apply_speech_font()
 	_create_control_window()
+	get_window().size_changed.connect(_on_stage_window_size_changed)
 	_create_conductor_window()
 	_create_context_menu()
 	_create_ball_dialog()
@@ -269,7 +282,7 @@ func _ready() -> void:
 	_create_about_dialog()
 	_create_welcome_dialog()
 	_stage_grip = ResizeGripScript.new()
-	_stage_grip.min_window_size = Vector2i(640, 360)
+	_stage_grip.min_window_size = MIN_STAGE_WINDOW_SIZE
 	add_child(_stage_grip)
 	_stage_grip.position = Vector2(get_viewport_rect().size) - _stage_grip.size
 	call_deferred("_open_welcome_dialog")
@@ -305,6 +318,75 @@ func _create_conductor_window() -> void:
 	conductor_panel.stage = self
 	conductor_window.add_child(conductor_panel)
 	conductor_window.visible = false
+
+
+func set_stage_view_mode(mode: String) -> void:
+	if not STAGE_VIEW_MODES.has(mode) or stage_view_mode == mode:
+		return
+	var win := get_window()
+	if stage_view_mode == "windowed":
+		stage_window_size = win.size
+		_windowed_position = win.position
+	stage_view_mode = mode
+	_apply_stage_view_mode()
+	if control_panel != null:
+		control_panel.sync_interface()
+
+
+func set_stage_window_size(new_size: Vector2i) -> void:
+	var clamped := Vector2i(
+		clampi(new_size.x, MIN_STAGE_WINDOW_SIZE.x, MAX_STAGE_WINDOW_SIZE.x),
+		clampi(new_size.y, MIN_STAGE_WINDOW_SIZE.y, MAX_STAGE_WINDOW_SIZE.y)
+	)
+	stage_window_size = clamped
+	if stage_view_mode == "windowed":
+		_apply_stage_view_mode()
+	if control_panel != null:
+		control_panel.sync_window_size_fields()
+
+
+func _apply_stage_view_mode() -> void:
+	var win := get_window()
+	if stage_view_mode == "fullscreen":
+		win.min_size = Vector2i.ZERO
+		win.max_size = Vector2i.ZERO
+		win.mode = Window.MODE_FULLSCREEN
+	elif stage_view_mode == "borderless_fullscreen":
+		win.mode = Window.MODE_WINDOWED
+		win.borderless = true
+		win.unresizable = true
+		var screen := win.current_screen
+		var screen_pos := DisplayServer.screen_get_position(screen)
+		var screen_size := DisplayServer.screen_get_size(screen)
+		if screen_size.x <= 0 or screen_size.y <= 0:
+			screen_size = Vector2i(1920, 1080)
+		win.min_size = screen_size
+		win.max_size = screen_size
+		win.position = screen_pos
+		win.size = screen_size
+	else:
+		win.mode = Window.MODE_WINDOWED
+		win.borderless = true
+		win.unresizable = true
+		var sz := Vector2i(
+			clampi(stage_window_size.x, MIN_STAGE_WINDOW_SIZE.x, MAX_STAGE_WINDOW_SIZE.x),
+			clampi(stage_window_size.y, MIN_STAGE_WINDOW_SIZE.y, MAX_STAGE_WINDOW_SIZE.y)
+		)
+		stage_window_size = sz
+		win.min_size = sz
+		win.max_size = sz
+		win.size = sz
+		if _windowed_position.x >= 0:
+			win.position = _windowed_position
+
+
+func _on_stage_window_size_changed() -> void:
+	if _stage_grip != null:
+		_stage_grip.position = Vector2(get_viewport_rect().size) - _stage_grip.size
+	if stage_view_mode == "windowed":
+		stage_window_size = get_window().size
+		if control_panel != null:
+			control_panel.sync_window_size_fields()
 
 
 # ---------------------------------------------------------------------------

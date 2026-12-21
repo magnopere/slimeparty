@@ -18,7 +18,9 @@ The stage window is intended to be captured in OBS (or another recorder) and key
 
 ### Stage
 
-The stage is a borderless, always-on-top window, 1920×720 by default. Content is rendered at a fixed 1:1 pixel scale, so resizing the stage changes how much stage space is visible rather than stretching the characters. The stage has a bottom-right resize grip; resizing smaller crops the stage (characters are kept within bounds), and resizing larger reveals more room. The ground stays anchored to the bottom.
+The stage is a borderless, always-on-top window, 1280×720 by default. Content is rendered at a fixed 1:1 pixel scale, so resizing the stage changes how much stage space is visible rather than stretching the characters. The stage has a bottom-right resize grip; resizing smaller crops the stage (characters are kept within bounds), and resizing larger reveals more room. The ground stays anchored to the bottom.
+
+The **Interface** tab can switch the stage between **Windowed** (default), **Full screen**, and **Borderless window full screen**. While windowed, the stage can be resized with the grip or by typing a width and height in Interface → Window size and pressing Apply; the fields update to match manual grip resizes. Interface settings are session-only and are not saved to the config.
 
 On first launch, Slime Party loads the shipped `saves/global/default.json` startup config: the animated **Sky with clouds** background and one red slime wearing sunglasses named **Slimey**. It immediately saves that as the user config, so later launches load whatever you last changed; exiting also saves the current state. A welcome splash explains the tip: right-click the stage or press F1 to open the control panel. Dismissing the welcome splash fires a **Welcome to Slime Party!** announcement.
 
@@ -60,7 +62,7 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 
 ### Control panel
 
-The **Slime Party Controls (detached)** window is hidden at startup. Open it by pressing F1 or choosing **Open control panel (detached)** from the stage context menu. It is a resizable Win95-style panel with five main tabs. Its title bar has the close X with a `Hide (F1)` hint beside it, and F1 hides the window from the stage as well.
+The **Slime Party Controls (detached)** window is hidden at startup. Open it by pressing F1 or choosing **Open control panel (detached)** from the stage context menu. It is a resizable Win95-style panel with six main tabs. Its title bar has the close X with a `Hide (F1)` hint beside it, and F1 hides the window from the stage as well.
 
 - **Global:** Name tags toggle, Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
 - **Background:** switch between **Solid color**, **Animated**, and **Custom image**. Solid color offers Green, Blue, Magenta, Black, and Custom plus a color picker (best for chroma keying). Animated offers two environments: **Sky with clouds** (clouds drift in from off screen and cross the stage in both directions) and **Space with stars** (stars subtly change size and brightness as they twinkle). Custom image takes a PNG/JPG/WebP path (Browse/Clear) and can use **Centered fill** (preserve proportions, crop to fit) or **Stretch** (fill the stage directly).
@@ -70,6 +72,7 @@ The **Slime Party Controls (detached)** window is hidden at startup. Open it by 
 - **Speaking:** two sub-tabs:
   - **Lines:** the global voice-line list editor.
   - **Settings:** bubble scale, bubble time, and speech font.
+- **Interface:** Render style — **Windowed** (default), **Full screen**, or **Borderless window full screen** — plus window width/height fields with Apply when windowed. The fields track manual grip resizes. These settings are session-only and are not saved to the config.
 - **Import/Export:** save the current global settings and all character setups to a simple JSON file in `saves/global/`, or load a previously saved file. Saved global configs are listed in the tab — including the shipped `default.json` — clicking a file fills in its name, and double-clicking it loads it. Character-specific schemas are managed by the Characters → Import/Export subtab.
 
 The panel can be hidden with F1 from the stage or with its title bar X (labelled `Hide (F1)`).
@@ -97,7 +100,7 @@ The About splash is a centered Win95-style dialog with a blue panel containing t
 
 ### Persistence
 
-Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes background mode/environment/image/fit, global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
+Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes background mode/environment/image/fit, global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient. Interface settings (render style and window size) are session-only and are not saved; the stage opens windowed at 1280×720 each launch.
 
 When no user config exists yet, the app first loads `saves/global/default.json` (a normal `slimeparty-global` version 2 file) and saves it as the user config. It contains the animated Sky with clouds environment and one character: **Slimey**, red, wearing sunglasses. Later launches use the user config; to see the shipped default again, remove or rename the user config file, or load `default.json` from the Import/Export tab.
 
@@ -128,13 +131,14 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | [10-about.png](screenshots/10-about.png) | The About splash |
 | [11-import-export.png](screenshots/11-import-export.png) | Control panel, Import/Export tab for global config files (including `default.json`) |
 | [12-character-import-export.png](screenshots/12-character-import-export.png) | Characters tab, Import/Export subtab for reusable character schemas |
-| [13-background-tab.png](screenshots/13-background-tab.png) | Control panel, Background tab with pattern mode selected |
+| [13-background-tab.png](screenshots/13-background-tab.png) | Control panel, Background tab with Animated mode selected |
 | [14-sky-background.png](screenshots/14-sky-background.png) | Stage with the Sky with clouds animated environment |
 | [15-space-background.png](screenshots/15-space-background.png) | Stage with the Space with stars animated environment |
 | [16-background-solid.png](screenshots/16-background-solid.png) | Background tab, Solid color mode |
 | [17-background-image.png](screenshots/17-background-image.png) | Background tab, Custom image mode with scaling options |
 | [18-welcome.png](screenshots/18-welcome.png) | Welcome splash over the default Slimey-on-clouds startup stage |
-| [19-startup-default.png](screenshots/19-startup-default.png) | Default startup stage with Slimey on the clouds background |
+| [19-startup-default.png](screenshots/19-startup-default.png) | Default startup stage at 1280×720: Slimey on the clouds background |
+| [20-interface-tab.png](screenshots/20-interface-tab.png) | Control panel Interface tab: render style and window size |
 
 ![Control panel with custom sprite attachments](screenshots/05-control-panel-characters.png)
 

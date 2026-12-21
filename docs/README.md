@@ -6,11 +6,12 @@
 
 The stage window is intended to be captured in OBS (or another recorder) and keyed out, leaving the characters over whatever is behind them. Its background can be a solid chroma-key color (green, blue, magenta, black, or custom), an animated environment (sky with clouds or space with stars), or a custom image.
 
-- **Version:** 0.4 (alpha — not yet released)
+- **Version:** 0.42 (alpha — not yet released)
 - **Changelog:** [CHANGELOG.md](../CHANGELOG.md)
 - **By:** 2026 custom.fish
 - **Built with:** Godot 4.7.2 (GL Compatibility renderer)
 - **Style:** Windows 95-inspired control windows
+- **Platform:** Built and tested on Linux with Wayland; window behavior may vary by compositor.
 
 ![Slime Party stage](screenshots/01-stage.png)
 
@@ -98,7 +99,7 @@ Right-clicking empty stage background opens a context menu with **Open control p
 
 The welcome splash shown at startup is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, and tagline. Below the blue panel is the tip: **Right-click the stage or press F1 to open the control panel.** It closes via OK, the X, Escape/Enter/Space, clicking outside, or F1/right-click (which also opens the control panel or menu); dismissing it fires a **Welcome to Slime Party!** announcement. On a fresh install the stage behind it shows Slimey on the clouds background from `saves/global/default.json`.
 
-The About splash is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.4 • 2026 custom.fish**. Below the blue panel, before the OK button, are the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
+The About splash is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.42 • 2026 custom.fish**. Below the blue panel, before the OK button, are the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
 
 ### Persistence
 

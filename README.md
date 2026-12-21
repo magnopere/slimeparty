@@ -14,6 +14,8 @@ Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes �
 
 **Slime Party is alpha software and has not been released yet.** Expect rough edges, unfinished features, and breaking changes. The source is public so you can try it, poke at it, and follow along while it comes together.
 
+**Platform note:** Slime Party is built in Godot, so there shouldn't be compatibility issues across systems. However, it is currently being developed on Linux with Wayland. Window behavior may vary with different compositors, so you may run into window issues while it is alpha; those will be addressed in proper releases for different systems.
+
 ![Slime Party stage with slimes, hats, speech bubbles, a box, and a ball](docs/screenshots/01-stage.png)
 
 ## What it does
@@ -58,4 +60,4 @@ Version history is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-**Version 0.4** · 2026 custom.fish · Not released yet — alpha source only
+**Version 0.42** · 2026 custom.fish · Not released yet — alpha source only

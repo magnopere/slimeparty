@@ -60,9 +60,9 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 
 ### Control panel
 
-The **Slime Party Controls (detached)** window is hidden at startup. Open it by pressing F1 or choosing **Open control panel (detached)** from the stage context menu. It is a resizable Win95-style panel with five main tabs, plus a top bar for the Name tags toggle and the Hide (F1) button.
+The **Slime Party Controls (detached)** window is hidden at startup. Open it by pressing F1 or choosing **Open control panel (detached)** from the stage context menu. It is a resizable Win95-style panel with five main tabs. Its title bar has the close X with a `Hide (F1)` hint beside it, and F1 hides the window from the stage as well.
 
-- **Global:** Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
+- **Global:** Name tags toggle, Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
 - **Background:** switch between **Solid color**, **Animated**, and **Custom image**. Solid color offers Green, Blue, Magenta, Black, and Custom plus a color picker (best for chroma keying). Animated offers two environments: **Sky with clouds** (clouds drift in from off screen and cross the stage in both directions) and **Space with stars** (stars subtly change size and brightness as they twinkle). Custom image takes a PNG/JPG/WebP path (Browse/Clear) and can use **Centered fill** (preserve proportions, crop to fit) or **Stretch** (fill the stage directly).
 - **Characters:** character list on the left with its own scrollbar; the list's height adapts to the control window, and a square live preview sits under the list showing the selected character with all current appearance options (body/sprite, hat, accessory, attachment points, and scales). The selected character's options are on the right, split into sub-tabs:
   - **Edit:** all of the per-character options described above (name, stats, hat, accessory, sprite paths/variants, attachment selector, scales, body color).
@@ -72,7 +72,7 @@ The **Slime Party Controls (detached)** window is hidden at startup. Open it by 
   - **Settings:** bubble scale, bubble time, and speech font.
 - **Import/Export:** save the current global settings and all character setups to a simple JSON file in `saves/global/`, or load a previously saved file. Saved global configs are listed in the tab — including the shipped `default.json` — clicking a file fills in its name, and double-clicking it loads it. Character-specific schemas are managed by the Characters → Import/Export subtab.
 
-The panel has a Hide (F1) button and can also be hidden with F1 from the stage.
+The panel can be hidden with F1 from the stage or with its title bar X (labelled `Hide (F1)`).
 
 ### Conductor
 

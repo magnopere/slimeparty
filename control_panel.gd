@@ -89,7 +89,6 @@ var _bg_image_edit: LineEdit
 var _bg_image_fit_option: OptionButton
 var _background_file_dialog: FileDialog
 var _tags_check: CheckBox
-var _tags_label: Label
 var _file_dialog: FileDialog
 var _status: Label
 var _selected := -1
@@ -124,6 +123,7 @@ func _build() -> void:
 
 	_title_bar = TitleBarScript.new()
 	_title_bar.title = "Slime Party Controls (detached)"
+	_title_bar.hint = "Hide (F1)"
 	_title_bar.close_pressed.connect(_on_hide)
 	outer.add_child(_title_bar)
 
@@ -147,32 +147,6 @@ func _build() -> void:
 	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_theme_constant_override("separation", 9)
 	scroll.add_child(root)
-
-	# ---- top bar ----
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 12)
-	root.add_child(top)
-	var tags_row := HBoxContainer.new()
-	tags_row.add_theme_constant_override("separation", 8)
-	top.add_child(tags_row)
-	_tags_check = CheckBox.new()
-	_tags_check.toggled.connect(_on_tags_toggled)
-	tags_row.add_child(_tags_check)
-	_tags_label = Label.new()
-	_tags_label.text = "Name tags"
-	_tags_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	_tags_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_tags_label.gui_input.connect(_on_tags_label_input)
-	tags_row.add_child(_tags_label)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(spacer)
-	var hide_btn := Button.new()
-	hide_btn.text = "Hide (F1)"
-	hide_btn.pressed.connect(_on_hide)
-	top.add_child(hide_btn)
-
-	root.add_child(HSeparator.new())
 
 	# ---- tabs ----
 	var tabs := HBoxContainer.new()
@@ -242,6 +216,11 @@ func _build() -> void:
 	root.add_child(_import_export_tab)
 
 	# ---- global settings ----
+	_tags_check = CheckBox.new()
+	_tags_check.text = "Name tags"
+	_tags_check.toggled.connect(_on_tags_toggled)
+	_global_tab.add_child(_tags_check)
+
 	_tag_scale_slider = HSlider.new()
 	_tag_scale_slider.min_value = 0.5
 	_tag_scale_slider.max_value = 2.5
@@ -1644,11 +1623,6 @@ func _on_bg_picker(color: Color) -> void:
 		return
 	stage.set_key_color(color)
 	_bg_option.select(stage.KEY_PRESETS.size())
-
-
-func _on_tags_label_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		_tags_check.button_pressed = not _tags_check.button_pressed
 
 
 func _on_tags_toggled(pressed: bool) -> void:

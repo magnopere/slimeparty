@@ -12,6 +12,7 @@ const DARK := Color("000000")
 const NAVY := Color("000080")
 
 var title := "Slime Party Controls (detached)"
+var hint := ""
 var drag_target: Control
 var _close_down := false
 var _dragging := false
@@ -36,6 +37,10 @@ func _draw() -> void:
 	var h := size.y
 	draw_rect(Rect2(0, 0, w, h), NAVY, true)
 	draw_string(_font, Vector2(8.0, h - 8.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, WHITE)
+	if hint != "":
+		var hint_size := _font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
+		var hint_pos := Vector2(size.x - 31.0 - 10.0 - hint_size.x, h - 9.0)
+		draw_string(_font, hint_pos, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("c8d8ff"))
 
 	var r := _close_rect()
 	var x0 := r.position.x

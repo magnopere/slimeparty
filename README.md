@@ -22,7 +22,7 @@ Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes �
 - **Hats and accessories** — Santa hats, Golden crowns, Ghastly Gibuses, and sunglasses. Custom sprites get a drag-to-place attachment editor with separate hat and accessory scale controls.
 - **Name tags and speech** — configurable name tags, editable global speech lines, speech bubbles, and top-of-screen announcements. Characters occasionally chatter on their own, or when you click them.
 - **Physics toys** — balls and boxes with adjustable physics. Characters hop, bounce, squish, collide, get dragged around, and bounce off each other.
-- **Windows 95 controls** — a tabbed control panel for global, character, speaking, and import/export settings, with a scrollable character list and a live square character preview, plus a separate Conductor window for firing stage events.
+- **Windows 95 controls** — a tabbed control panel (hidden at startup; open with F1 or the stage menu) for global, background, character, speaking, and import/export settings, with a scrollable character list and a live square character preview, plus a separate Conductor window for firing stage events.
 - **Config import/export** — save/load full global snapshots (including every character) under `saves/global`, and reusable per-character schemas under `saves/characters` from the Characters tab.
 - **Conductor events** — **Jump all**, **Test announcement**, and **Party mode** (colored spotlights, falling confetti, and temporary sunglasses for everyone).
 - **Backgrounds** — solid chroma-key colors (green, blue, magenta, black, or custom), animated environments (drifting clouds, twinkling stars), or a custom image with centered fill or stretch scaling.
@@ -39,7 +39,7 @@ cd slimeparty
 godot --path .
 ```
 
-Add `-- --no-controls` to start with the control window hidden. Settings and characters are saved in Godot's user data directory as `slimeparty_config.json`.
+Slime Party opens to the stage with the control panel hidden. Dismiss the welcome splash, then right-click the stage or press **F1** to open the control panel. Settings and characters are saved in Godot's user data directory as `slimeparty_config.json`.
 
 To use it as an overlay, capture the Slime Party stage window (or your display) in OBS and apply a chroma key that matches the stage background. Slime Party does not include built-in OBS integration.
 

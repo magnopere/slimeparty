@@ -160,6 +160,7 @@ var control_window: Window
 var conductor_window: Window
 var conductor_panel
 var about_dialog: PanelContainer
+var welcome_dialog: PanelContainer
 var party_mode_active := false
 var party_time := 0.0
 var party_confetti: Array[Dictionary] = []
@@ -264,10 +265,12 @@ func _ready() -> void:
 	_create_slime_dialog()
 	_create_slime_file_dialog()
 	_create_about_dialog()
+	_create_welcome_dialog()
 	_stage_grip = ResizeGripScript.new()
 	_stage_grip.min_window_size = Vector2i(640, 360)
 	add_child(_stage_grip)
 	_stage_grip.position = Vector2(get_viewport_rect().size) - _stage_grip.size
+	call_deferred("_open_welcome_dialog")
 
 
 func _stage_width() -> float:
@@ -285,7 +288,7 @@ func _create_control_window() -> void:
 	control_panel = ControlPanelScript.new()
 	control_panel.stage = self
 	control_window.add_child(control_panel)
-	control_window.visible = not ("--no-controls" in OS.get_cmdline_user_args())
+	control_window.visible = false
 
 
 func _create_conductor_window() -> void:
@@ -1330,6 +1333,23 @@ func _end_ball_drag() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if welcome_dialog != null and welcome_dialog.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode == KEY_F1:
+				_close_welcome_dialog()
+				_on_menu_open_controls()
+			elif event.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+				_close_welcome_dialog()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton and event.pressed:
+			var outside: bool = not welcome_dialog.get_global_rect().has_point(event.position)
+			if outside:
+				_close_welcome_dialog()
+				if event.button_index == MOUSE_BUTTON_RIGHT:
+					_open_context_menu(event.position)
+			get_viewport().set_input_as_handled()
+			return
 	if about_dialog != null and about_dialog.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
@@ -1539,6 +1559,8 @@ func _on_menu_open_controls() -> void:
 	_close_context_menu()
 	if control_window != null:
 		control_window.show()
+	if control_panel != null:
+		control_panel.sync()
 
 
 func _on_menu_open_conductor() -> void:
@@ -1715,6 +1737,102 @@ func _create_about_dialog() -> void:
 	ok_btn.custom_minimum_size.x = 84
 	ok_btn.pressed.connect(_close_about_dialog)
 	footer.add_child(ok_btn)
+
+
+func _create_welcome_dialog() -> void:
+	welcome_dialog = PanelContainer.new()
+	welcome_dialog.theme = Win95Theme.build_theme()
+	welcome_dialog.add_theme_stylebox_override("panel", Win95Theme.raised_box(6, 6, 6, 6))
+	welcome_dialog.visible = false
+	menu_layer.add_child(welcome_dialog)
+	welcome_dialog.custom_minimum_size.x = 520
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 7)
+	welcome_dialog.add_child(box)
+
+	var bar := TitleBarScript.new()
+	bar.title = "Welcome to Slime Party"
+	bar.drag_target = welcome_dialog
+	bar.close_pressed.connect(_close_welcome_dialog)
+	box.add_child(bar)
+
+	var splash := PanelContainer.new()
+	splash.add_theme_stylebox_override("panel", Win95Theme.flat_box(Color("000080"), 14, 10, 14, 10))
+	box.add_child(splash)
+
+	var splash_box := VBoxContainer.new()
+	splash_box.add_theme_constant_override("separation", 4)
+	splash.add_child(splash_box)
+
+	var logo := AboutLogoScript.new()
+	logo.slime_texture = _slime_texture(Color("5bc0eb"), false, false, true)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	splash_box.add_child(logo)
+
+	var title := Label.new()
+	title.text = "Slime Party"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_color", Color("ffd166"))
+	splash_box.add_child(title)
+
+	var tagline := Label.new()
+	tagline.text = "Green Screen Character Simulation Engine"
+	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tagline.add_theme_font_size_override("font_size", 16)
+	tagline.add_theme_color_override("font_color", Color("ffffff"))
+	splash_box.add_child(tagline)
+
+	var tip_margin := MarginContainer.new()
+	tip_margin.add_theme_constant_override("margin_left", 14)
+	tip_margin.add_theme_constant_override("margin_top", 2)
+	tip_margin.add_theme_constant_override("margin_right", 14)
+	tip_margin.add_theme_constant_override("margin_bottom", 2)
+	box.add_child(tip_margin)
+	var tip_box := VBoxContainer.new()
+	tip_box.add_theme_constant_override("separation", 4)
+	tip_margin.add_child(tip_box)
+	var tip_heading := Label.new()
+	tip_heading.text = "Tip"
+	tip_heading.add_theme_font_size_override("font_size", 15)
+	tip_heading.add_theme_color_override("font_color", Color("000080"))
+	tip_box.add_child(tip_heading)
+	var tip_label := Label.new()
+	tip_label.text = "Right-click the stage or press F1 to open the control panel."
+	tip_label.add_theme_font_size_override("font_size", 15)
+	tip_label.add_theme_color_override("font_color", Color("1a1a1a"))
+	tip_box.add_child(tip_label)
+
+	var footer := HBoxContainer.new()
+	box.add_child(footer)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(spacer)
+	var ok_btn := Button.new()
+	ok_btn.text = "OK"
+	ok_btn.custom_minimum_size.x = 84
+	ok_btn.pressed.connect(_close_welcome_dialog)
+	footer.add_child(ok_btn)
+
+
+func _open_welcome_dialog() -> void:
+	if welcome_dialog == null:
+		return
+	welcome_dialog.visible = true
+	welcome_dialog.size = welcome_dialog.get_combined_minimum_size()
+	var vs := get_viewport_rect().size
+	welcome_dialog.position = Vector2(
+		maxf(0.0, (vs.x - welcome_dialog.size.x) * 0.5),
+		maxf(0.0, (vs.y - welcome_dialog.size.y) * 0.5)
+	)
+
+
+func _close_welcome_dialog() -> void:
+	if welcome_dialog == null or not welcome_dialog.visible:
+		return
+	welcome_dialog.visible = false
+	announce("Welcome to Slime Party!")
 
 
 func _open_about_dialog() -> void:

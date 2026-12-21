@@ -20,6 +20,8 @@ The stage window is intended to be captured in OBS (or another recorder) and key
 
 The stage is a borderless, always-on-top window, 1920×720 by default. Content is rendered at a fixed 1:1 pixel scale, so resizing the stage changes how much stage space is visible rather than stretching the characters. The stage has a bottom-right resize grip; resizing smaller crops the stage (characters are kept within bounds), and resizing larger reveals more room. The ground stays anchored to the bottom.
 
+On launch, Slime Party opens directly to the stage with the control panel hidden. A welcome splash explains the tip: right-click the stage or press F1 to open the control panel. Dismissing the welcome splash fires a **Welcome to Slime Party!** announcement.
+
 Characters are simulated rather than animated by hand: they hop around, settle, idle, squish and stretch on landings and jumps, blink, and show happy or ouch expressions. Slimes collide with the floor, the sides, the upper bound, each other, balls, and boxes.
 
 ### Characters
@@ -58,7 +60,7 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 
 ### Control panel
 
-The **Slime Party Controls (detached)** window is a resizable Win95-style panel with five main tabs, plus a top bar for the Name tags toggle and the Hide (F1) button.
+The **Slime Party Controls (detached)** window is hidden at startup. Open it by pressing F1 or choosing **Open control panel (detached)** from the stage context menu. It is a resizable Win95-style panel with five main tabs, plus a top bar for the Name tags toggle and the Hide (F1) button.
 
 - **Global:** Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
 - **Background:** switch between **Solid color**, **Animated**, and **Custom image**. Solid color offers Green, Blue, Magenta, Black, and Custom plus a color picker (best for chroma keying). Animated offers two environments: **Sky with clouds** (clouds drift in from off screen and cross the stage in both directions) and **Space with stars** (stars subtly change size and brightness as they twinkle). Custom image takes a PNG/JPG/WebP path (Browse/Clear) and can use **Centered fill** (preserve proportions, crop to fit) or **Stretch** (fill the stage directly).
@@ -88,6 +90,8 @@ The **Slime Party Conductor (detached)** window is a separate resizable window f
 ### Context menu and About
 
 Right-clicking empty stage background opens a context menu with **Open control panel (detached)**, **Open conductor (detached)**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
+
+The welcome splash shown at startup is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, and tagline. Below the blue panel is the tip: **Right-click the stage or press F1 to open the control panel.** It closes via OK, the X, Escape/Enter/Space, clicking outside, or F1/right-click (which also opens the control panel or menu); dismissing it fires a **Welcome to Slime Party!** announcement.
 
 The About splash is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.4 • 2026 custom.fish**. Below the blue panel, before the OK button, are the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
 
@@ -127,6 +131,7 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | [15-space-background.png](screenshots/15-space-background.png) | Stage with the Space with stars animated environment |
 | [16-background-solid.png](screenshots/16-background-solid.png) | Background tab, Solid color mode |
 | [17-background-image.png](screenshots/17-background-image.png) | Background tab, Custom image mode with scaling options |
+| [18-welcome.png](screenshots/18-welcome.png) | Welcome splash shown at startup |
 
 ![Control panel with custom sprite attachments](screenshots/05-control-panel-characters.png)
 

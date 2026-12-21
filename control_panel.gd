@@ -81,11 +81,12 @@ var _color_buttons: Dictionary = {}
 var _bg_option: OptionButton
 var _bg_picker: ColorPickerButton
 var _bg_mode_option: OptionButton
-var _bg_pattern_option: OptionButton
+var _bg_environment_option: OptionButton
 var _bg_solid_section: VBoxContainer
-var _bg_pattern_section: VBoxContainer
+var _bg_animated_section: VBoxContainer
 var _bg_image_section: VBoxContainer
 var _bg_image_edit: LineEdit
+var _bg_image_fit_option: OptionButton
 var _background_file_dialog: FileDialog
 var _tags_check: CheckBox
 var _tags_label: Label
@@ -276,7 +277,7 @@ func _build() -> void:
 	_background_tab.add_child(bg_heading)
 
 	var bg_desc := Label.new()
-	bg_desc.text = "Solid color is best for chroma keying. Pattern and custom image backgrounds replace the key color."
+	bg_desc.text = "Solid color is best for chroma keying. Animated environments and custom images replace the key color."
 	bg_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bg_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_background_tab.add_child(bg_desc)
@@ -309,24 +310,24 @@ func _build() -> void:
 	bg_color_row.add_child(_label_with("Color", 84))
 	_bg_picker = ColorPickerButton.new()
 	_bg_picker.edit_alpha = false
-	_bg_picker.custom_minimum_size = Vector2(64, 0)
+	_bg_picker.custom_minimum_size = Vector2(84, 40)
 	_bg_picker.color_changed.connect(_on_bg_picker)
 	_style_color_popup(_bg_picker)
 	bg_color_row.add_child(_bg_picker)
 
-	_bg_pattern_section = VBoxContainer.new()
-	_bg_pattern_section.visible = false
-	_bg_pattern_section.add_theme_constant_override("separation", 9)
-	_background_tab.add_child(_bg_pattern_section)
-	var bg_pattern_row := HBoxContainer.new()
-	bg_pattern_row.add_theme_constant_override("separation", 10)
-	_bg_pattern_section.add_child(bg_pattern_row)
-	bg_pattern_row.add_child(_label_with("Pattern", 84))
-	_bg_pattern_option = OptionButton.new()
-	for pattern_label in stage.BACKGROUND_PATTERN_LABELS:
-		_bg_pattern_option.add_item(pattern_label)
-	_bg_pattern_option.item_selected.connect(_on_bg_pattern_selected)
-	bg_pattern_row.add_child(_bg_pattern_option)
+	_bg_animated_section = VBoxContainer.new()
+	_bg_animated_section.visible = false
+	_bg_animated_section.add_theme_constant_override("separation", 9)
+	_background_tab.add_child(_bg_animated_section)
+	var bg_environment_row := HBoxContainer.new()
+	bg_environment_row.add_theme_constant_override("separation", 10)
+	_bg_animated_section.add_child(bg_environment_row)
+	bg_environment_row.add_child(_label_with("Environment", 84))
+	_bg_environment_option = OptionButton.new()
+	for environment_label in stage.BACKGROUND_ENVIRONMENT_LABELS:
+		_bg_environment_option.add_item(environment_label)
+	_bg_environment_option.item_selected.connect(_on_bg_environment_selected)
+	bg_environment_row.add_child(_bg_environment_option)
 
 	_bg_image_section = VBoxContainer.new()
 	_bg_image_section.visible = false
@@ -349,8 +350,17 @@ func _build() -> void:
 	bg_clear_btn.text = "Clear"
 	bg_clear_btn.pressed.connect(_on_bg_image_clear)
 	bg_image_row.add_child(bg_clear_btn)
+	var bg_fit_row := HBoxContainer.new()
+	bg_fit_row.add_theme_constant_override("separation", 10)
+	_bg_image_section.add_child(bg_fit_row)
+	bg_fit_row.add_child(_label_with("Scaling", 84))
+	_bg_image_fit_option = OptionButton.new()
+	for fit_label in stage.BACKGROUND_IMAGE_FIT_LABELS:
+		_bg_image_fit_option.add_item(fit_label)
+	_bg_image_fit_option.item_selected.connect(_on_bg_image_fit_selected)
+	bg_fit_row.add_child(_bg_image_fit_option)
 	var bg_image_hint := Label.new()
-	bg_image_hint.text = "The image fills the stage and is cropped to fit."
+	bg_image_hint.text = "Centered fill keeps proportions and crops; Stretch fills the stage directly."
 	bg_image_hint.add_theme_font_size_override("font_size", 12)
 	_bg_image_section.add_child(bg_image_hint)
 
@@ -897,9 +907,11 @@ func sync() -> void:
 	_bg_option.select(preset_idx)
 	var mode_idx: int = stage.BACKGROUND_MODES.find(stage.background_mode)
 	_bg_mode_option.select(maxi(0, mode_idx))
-	var pattern_idx: int = stage.BACKGROUND_PATTERNS.find(stage.background_pattern)
-	_bg_pattern_option.select(maxi(0, pattern_idx))
+	var environment_idx: int = stage.BACKGROUND_ENVIRONMENTS.find(stage.background_environment)
+	_bg_environment_option.select(maxi(0, environment_idx))
 	_bg_image_edit.text = stage.background_image_path
+	var fit_idx: int = stage.BACKGROUND_IMAGE_FITS.find(stage.background_image_fit)
+	_bg_image_fit_option.select(maxi(0, fit_idx))
 	_update_background_sections()
 	_tags_check.button_pressed = stage.show_tags
 	_tag_scale_slider.value = stage.tag_scale
@@ -1551,7 +1563,7 @@ func _update_background_sections() -> void:
 	if stage == null or _bg_solid_section == null:
 		return
 	_bg_solid_section.visible = stage.background_mode == "solid"
-	_bg_pattern_section.visible = stage.background_mode == "pattern"
+	_bg_animated_section.visible = stage.background_mode == "animated"
 	_bg_image_section.visible = stage.background_mode == "image"
 
 
@@ -1564,12 +1576,20 @@ func _on_bg_mode_selected(idx: int) -> void:
 	_update_background_sections()
 
 
-func _on_bg_pattern_selected(idx: int) -> void:
+func _on_bg_environment_selected(idx: int) -> void:
 	if _loading or stage == null:
 		return
-	if idx < 0 or idx >= stage.BACKGROUND_PATTERNS.size():
+	if idx < 0 or idx >= stage.BACKGROUND_ENVIRONMENTS.size():
 		return
-	stage.set_background_pattern(stage.BACKGROUND_PATTERNS[idx])
+	stage.set_background_environment(stage.BACKGROUND_ENVIRONMENTS[idx])
+
+
+func _on_bg_image_fit_selected(idx: int) -> void:
+	if _loading or stage == null:
+		return
+	if idx < 0 or idx >= stage.BACKGROUND_IMAGE_FITS.size():
+		return
+	stage.set_background_image_fit(stage.BACKGROUND_IMAGE_FITS[idx])
 
 
 func _on_bg_image_path_changed(text: String) -> void:

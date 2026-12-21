@@ -88,7 +88,7 @@ The **Slime Party Conductor** window is a separate resizable window for firing s
 
 Right-clicking empty stage background opens a context menu with **Open control panel**, **Open conductor**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
 
-The About splash is a centered Win95-style dialog with a CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.4 • 2026 custom.fish**, followed by the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
+The About splash is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.4 • 2026 custom.fish**. Below the blue panel, before the OK button, are the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
 
 ### Persistence
 

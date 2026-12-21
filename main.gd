@@ -1575,19 +1575,26 @@ func _create_about_dialog() -> void:
 
 	var changes := _latest_changelog_lines()
 	if not changes.is_empty():
+		var changes_margin := MarginContainer.new()
+		changes_margin.add_theme_constant_override("margin_left", 14)
+		changes_margin.add_theme_constant_override("margin_top", 2)
+		changes_margin.add_theme_constant_override("margin_right", 14)
+		changes_margin.add_theme_constant_override("margin_bottom", 2)
+		box.add_child(changes_margin)
+		var changes_box := VBoxContainer.new()
+		changes_box.add_theme_constant_override("separation", 4)
+		changes_margin.add_child(changes_box)
 		var changes_heading := Label.new()
 		changes_heading.text = "Latest changes"
-		changes_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		changes_heading.add_theme_font_size_override("font_size", 13)
-		changes_heading.add_theme_color_override("font_color", Color("ffd166"))
-		splash_box.add_child(changes_heading)
+		changes_heading.add_theme_font_size_override("font_size", 15)
+		changes_heading.add_theme_color_override("font_color", Color("000080"))
+		changes_box.add_child(changes_heading)
 		for change in changes:
 			var change_label := Label.new()
 			change_label.text = "• " + change
-			change_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			change_label.add_theme_font_size_override("font_size", 12)
-			change_label.add_theme_color_override("font_color", Color("ffffff"))
-			splash_box.add_child(change_label)
+			change_label.add_theme_font_size_override("font_size", 15)
+			change_label.add_theme_color_override("font_color", Color("1a1a1a"))
+			changes_box.add_child(change_label)
 
 	var footer := HBoxContainer.new()
 	box.add_child(footer)

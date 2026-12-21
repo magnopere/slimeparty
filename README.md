@@ -33,12 +33,12 @@ Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes â€
 You'll need [Godot 4.7.2](https://godotengine.org/) (the standard build is fine).
 
 ```bash
-git clone https://github.com/magnopere/slime-party.git
-cd slime-party
+git clone https://github.com/magnopere/slimeparty.git
+cd slimeparty
 godot --path .
 ```
 
-Add `-- --no-controls` to start with the control window hidden. Settings and characters are saved in Godot's user data directory as `slime_party_config.json`.
+Add `-- --no-controls` to start with the control window hidden. Settings and characters are saved in Godot's user data directory as `slimeparty_config.json`.
 
 To use it as an overlay, capture the Slime Party stage window (or your display) in OBS and apply a chroma key that matches the stage background. Slime Party does not include built-in OBS integration.
 

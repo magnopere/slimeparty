@@ -1,6 +1,6 @@
 extends Node2D
 
-const CONFIG_PATH := "user://slime_party_config.json"
+const CONFIG_PATH := "user://slimeparty_config.json"
 const ControlPanelScript = preload("res://control_panel.gd")
 const ConductorPanelScript = preload("res://conductor_panel.gd")
 const Win95Theme = preload("res://win95_theme.gd")

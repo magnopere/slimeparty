@@ -88,7 +88,7 @@ The About splash is a centered Win95-style dialog with a CRT-and-slime logo, the
 
 ### Persistence
 
-Settings and character data are saved to `user://slime_party_config.json` in the Godot user data directory. This includes global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
+Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory. This includes global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
 
 ## Screenshots
 

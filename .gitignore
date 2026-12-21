@@ -15,5 +15,8 @@ AGENTS.md
 /*.png
 !/icon.png
 
-# Local exported config files
-/saves/
+# Local exported config files (the shipped global default is tracked)
+/saves/*
+!/saves/global/
+saves/global/*
+!/saves/global/default.json

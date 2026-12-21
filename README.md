@@ -26,7 +26,7 @@ Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes �
 - **Config import/export** — save/load full global snapshots (including every character) under `saves/global`, and reusable per-character schemas under `saves/characters` from the Characters tab.
 - **Conductor events** — **Jump all**, **Test announcement**, and **Party mode** (colored spotlights, falling confetti, and temporary sunglasses for everyone).
 - **Backgrounds** — solid chroma-key colors (green, blue, magenta, black, or custom), animated environments (drifting clouds, twinkling stars), or a custom image with centered fill or stretch scaling.
-- **Default startup config** — ships with `default_global.json`: Slimey, a red slime in sunglasses, on the animated Sky with clouds background. First launch loads it; after that Slime Party remembers your own saved config.
+- **Default startup config** — ships as `saves/global/default.json`: Slimey, a red slime in sunglasses, on the animated Sky with clouds background. First launch loads it; after that Slime Party remembers your own saved config. The default also appears in the Import/Export list as `default.json`.
 
 ![Party mode with spotlights, confetti, and sunglasses](docs/screenshots/02-party-mode.png)
 
@@ -40,7 +40,7 @@ cd slimeparty
 godot --path .
 ```
 
-Slime Party opens to the stage with the control panel hidden. Dismiss the welcome splash, then right-click the stage or press **F1** to open the control panel. On first launch it loads the shipped `default_global.json` (Slimey on the clouds background); after that it loads and saves your own config in Godot's user data directory as `slimeparty_config.json`.
+Slime Party opens to the stage with the control panel hidden. Dismiss the welcome splash, then right-click the stage or press **F1** to open the control panel. On first launch it loads the shipped `saves/global/default.json` (Slimey on the clouds background, also listed as `default.json` in Import/Export); after that it loads and saves your own config in Godot's user data directory as `slimeparty_config.json`.
 
 To use it as an overlay, capture the Slime Party stage window (or your display) in OBS and apply a chroma key that matches the stage background. Slime Party does not include built-in OBS integration.
 

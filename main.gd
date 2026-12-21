@@ -1,7 +1,7 @@
 extends Node2D
 
 const CONFIG_PATH := "user://slimeparty_config.json"
-const DEFAULT_GLOBAL_CONFIG_PATH := "res://default_global.json"
+const DEFAULT_GLOBAL_CONFIG_PATH := "res://saves/global/default.json"
 const SAVES_ROOT := "res://saves"
 const GLOBAL_SAVES_SUBDIR := "global"
 const CHARACTER_SAVES_SUBDIR := "characters"

@@ -20,7 +20,7 @@ The stage window is intended to be captured in OBS (or another recorder) and key
 
 The stage is a borderless, always-on-top window, 1920×720 by default. Content is rendered at a fixed 1:1 pixel scale, so resizing the stage changes how much stage space is visible rather than stretching the characters. The stage has a bottom-right resize grip; resizing smaller crops the stage (characters are kept within bounds), and resizing larger reveals more room. The ground stays anchored to the bottom.
 
-On first launch, Slime Party loads the shipped `default_global.json` startup config: the animated **Sky with clouds** background and one red slime wearing sunglasses named **Slimey**. It immediately saves that as the user config, so later launches load whatever you last changed; exiting also saves the current state. A welcome splash explains the tip: right-click the stage or press F1 to open the control panel. Dismissing the welcome splash fires a **Welcome to Slime Party!** announcement.
+On first launch, Slime Party loads the shipped `saves/global/default.json` startup config: the animated **Sky with clouds** background and one red slime wearing sunglasses named **Slimey**. It immediately saves that as the user config, so later launches load whatever you last changed; exiting also saves the current state. A welcome splash explains the tip: right-click the stage or press F1 to open the control panel. Dismissing the welcome splash fires a **Welcome to Slime Party!** announcement.
 
 Characters are simulated rather than animated by hand: they hop around, settle, idle, squish and stretch on landings and jumps, blink, and show happy or ouch expressions. Slimes collide with the floor, the sides, the upper bound, each other, balls, and boxes.
 
@@ -70,7 +70,7 @@ The **Slime Party Controls (detached)** window is hidden at startup. Open it by 
 - **Speaking:** two sub-tabs:
   - **Lines:** the global voice-line list editor.
   - **Settings:** bubble scale, bubble time, and speech font.
-- **Import/Export:** save the current global settings and all character setups to a simple JSON file in `saves/global/`, or load a previously saved file. Saved global configs are listed in the tab; clicking a file fills in its name, and double-clicking it loads it. Character-specific schemas are managed by the Characters → Import/Export subtab.
+- **Import/Export:** save the current global settings and all character setups to a simple JSON file in `saves/global/`, or load a previously saved file. Saved global configs are listed in the tab — including the shipped `default.json` — clicking a file fills in its name, and double-clicking it loads it. Character-specific schemas are managed by the Characters → Import/Export subtab.
 
 The panel has a Hide (F1) button and can also be hidden with F1 from the stage.
 
@@ -91,7 +91,7 @@ The **Slime Party Conductor (detached)** window is a separate resizable window f
 
 Right-clicking empty stage background opens a context menu with **Open control panel (detached)**, **Open conductor (detached)**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
 
-The welcome splash shown at startup is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, and tagline. Below the blue panel is the tip: **Right-click the stage or press F1 to open the control panel.** It closes via OK, the X, Escape/Enter/Space, clicking outside, or F1/right-click (which also opens the control panel or menu); dismissing it fires a **Welcome to Slime Party!** announcement. On a fresh install the stage behind it shows Slimey on the clouds background from `default_global.json`.
+The welcome splash shown at startup is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, and tagline. Below the blue panel is the tip: **Right-click the stage or press F1 to open the control panel.** It closes via OK, the X, Escape/Enter/Space, clicking outside, or F1/right-click (which also opens the control panel or menu); dismissing it fires a **Welcome to Slime Party!** announcement. On a fresh install the stage behind it shows Slimey on the clouds background from `saves/global/default.json`.
 
 The About splash is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.4 • 2026 custom.fish**. Below the blue panel, before the OK button, are the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
 
@@ -99,7 +99,7 @@ The About splash is a centered Win95-style dialog with a blue panel containing t
 
 Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes background mode/environment/image/fit, global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
 
-When no user config exists yet, the app first loads `default_global.json` from the project root (a normal `slimeparty-global` version 2 file) and saves it as the user config. It contains the animated Sky with clouds environment and one character: **Slimey**, red, wearing sunglasses. Later launches use the user config; to see the shipped default again, remove or rename the user config file.
+When no user config exists yet, the app first loads `saves/global/default.json` (a normal `slimeparty-global` version 2 file) and saves it as the user config. It contains the animated Sky with clouds environment and one character: **Slimey**, red, wearing sunglasses. Later launches use the user config; to see the shipped default again, remove or rename the user config file, or load `default.json` from the Import/Export tab.
 
 Global settings can also be saved and loaded as simple JSON files in a `saves/` folder in the project directory:
 
@@ -126,7 +126,7 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | [08-conductor.png](screenshots/08-conductor.png) | Conductor events window |
 | [09-slime-settings.png](screenshots/09-slime-settings.png) | The in-stage Slime settings dialog |
 | [10-about.png](screenshots/10-about.png) | The About splash |
-| [11-import-export.png](screenshots/11-import-export.png) | Control panel, Import/Export tab for global config files |
+| [11-import-export.png](screenshots/11-import-export.png) | Control panel, Import/Export tab for global config files (including `default.json`) |
 | [12-character-import-export.png](screenshots/12-character-import-export.png) | Characters tab, Import/Export subtab for reusable character schemas |
 | [13-background-tab.png](screenshots/13-background-tab.png) | Control panel, Background tab with pattern mode selected |
 | [14-sky-background.png](screenshots/14-sky-background.png) | Stage with the Sky with clouds animated environment |

@@ -1,6 +1,7 @@
 extends Node2D
 
 const CONFIG_PATH := "user://slimeparty_config.json"
+const DEFAULT_GLOBAL_CONFIG_PATH := "res://default_global.json"
 const SAVES_ROOT := "res://saves"
 const GLOBAL_SAVES_SUBDIR := "global"
 const CHARACTER_SAVES_SUBDIR := "characters"
@@ -251,9 +252,10 @@ func _ready() -> void:
 	get_window().title = "Slime Party Stage"
 	var loaded := _load_config()
 	if not loaded:
-		for i in 9:
-			characters.append(_make_character(_stage_width()))
-		save_config()
+		if not _load_default_startup_config():
+			for i in 9:
+				characters.append(_make_character(_stage_width()))
+			save_config()
 	_ensure_save_dirs()
 	_apply_tag_font()
 	_apply_speech_font()
@@ -816,22 +818,7 @@ func save_global_config(raw_name: String) -> Dictionary:
 	return {"ok": true, "file": file_name, "message": "Saved saves/global/%s." % file_name}
 
 
-func load_global_config(raw_name: String) -> Dictionary:
-	var file_name := _save_file_name(raw_name)
-	if file_name == "":
-		return {"ok": false, "message": "Enter a file name."}
-	var path := global_save_dir().path_join(file_name)
-	if not FileAccess.file_exists(path):
-		return {"ok": false, "message": "File not found: saves/global/%s." % file_name}
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return {"ok": false, "message": "Could not read saves/global/%s." % file_name}
-	var parsed = JSON.parse_string(f.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return {"ok": false, "message": "Could not read a config from %s." % file_name}
-	var data: Dictionary = parsed
-	if data.has("format") and str(data["format"]) != "slimeparty-global":
-		return {"ok": false, "message": "%s is not a Slime Party global config." % file_name}
+func _apply_global_config_data(data: Dictionary) -> int:
 	key_color = Color.from_string(str(data.get("key_color", key_color.to_html(false))), key_color)
 	var loaded_bg_mode := _normalize_background_mode(str(data.get("background_mode", background_mode)))
 	if BACKGROUND_MODES.has(loaded_bg_mode):
@@ -879,6 +866,42 @@ func load_global_config(raw_name: String) -> Dictionary:
 	_apply_speech_font()
 	queue_redraw()
 	save_config()
+	return restored_characters
+
+
+func _load_default_startup_config() -> bool:
+	if not FileAccess.file_exists(DEFAULT_GLOBAL_CONFIG_PATH):
+		return false
+	var f := FileAccess.open(DEFAULT_GLOBAL_CONFIG_PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var data: Dictionary = parsed
+	if data.has("format") and str(data["format"]) != "slimeparty-global":
+		return false
+	_apply_global_config_data(data)
+	return true
+
+
+func load_global_config(raw_name: String) -> Dictionary:
+	var file_name := _save_file_name(raw_name)
+	if file_name == "":
+		return {"ok": false, "message": "Enter a file name."}
+	var path := global_save_dir().path_join(file_name)
+	if not FileAccess.file_exists(path):
+		return {"ok": false, "message": "File not found: saves/global/%s." % file_name}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {"ok": false, "message": "Could not read saves/global/%s." % file_name}
+	var parsed = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {"ok": false, "message": "Could not read a config from %s." % file_name}
+	var data: Dictionary = parsed
+	if data.has("format") and str(data["format"]) != "slimeparty-global":
+		return {"ok": false, "message": "%s is not a Slime Party global config." % file_name}
+	var restored_characters := _apply_global_config_data(data)
 	var load_message := "Loaded saves/global/%s." % file_name
 	if restored_characters >= 0:
 		load_message = "Loaded saves/global/%s (%d characters)." % [file_name, restored_characters]

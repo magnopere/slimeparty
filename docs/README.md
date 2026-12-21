@@ -4,7 +4,7 @@
 
 **Slime Party** is a small desktop toy for streams, recordings, and desktop overlays. It puts pixel-art slimes — or your own custom character sprites — along the bottom of a chroma-key stage. They hop, idle, talk, wear hats and accessories, and can be poked, dragged, bounced, and celebrated.
 
-The stage window is intended to be captured in OBS (or another recorder) and keyed out, leaving the characters over whatever is behind them. Its background is chroma-key green by default, with blue, magenta, black, and custom color options.
+The stage window is intended to be captured in OBS (or another recorder) and keyed out, leaving the characters over whatever is behind them. Its background can be a solid chroma-key color (green, blue, magenta, black, or custom), an animated environment (sky with clouds or space with stars), or a custom image.
 
 - **Version:** 0.4 (alpha — not yet released)
 - **Changelog:** [CHANGELOG.md](../CHANGELOG.md)
@@ -20,7 +20,7 @@ The stage window is intended to be captured in OBS (or another recorder) and key
 
 The stage is a borderless, always-on-top window, 1920×720 by default. Content is rendered at a fixed 1:1 pixel scale, so resizing the stage changes how much stage space is visible rather than stretching the characters. The stage has a bottom-right resize grip; resizing smaller crops the stage (characters are kept within bounds), and resizing larger reveals more room. The ground stays anchored to the bottom.
 
-On launch, Slime Party opens directly to the stage with the control panel hidden. A welcome splash explains the tip: right-click the stage or press F1 to open the control panel. Dismissing the welcome splash fires a **Welcome to Slime Party!** announcement.
+On first launch, Slime Party loads the shipped `default_global.json` startup config: the animated **Sky with clouds** background and one red slime wearing sunglasses named **Slimey**. It immediately saves that as the user config, so later launches load whatever you last changed; exiting also saves the current state. A welcome splash explains the tip: right-click the stage or press F1 to open the control panel. Dismissing the welcome splash fires a **Welcome to Slime Party!** announcement.
 
 Characters are simulated rather than animated by hand: they hop around, settle, idle, squish and stretch on landings and jumps, blink, and show happy or ouch expressions. Slimes collide with the floor, the sides, the upper bound, each other, balls, and boxes.
 
@@ -91,13 +91,15 @@ The **Slime Party Conductor (detached)** window is a separate resizable window f
 
 Right-clicking empty stage background opens a context menu with **Open control panel (detached)**, **Open conductor (detached)**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
 
-The welcome splash shown at startup is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, and tagline. Below the blue panel is the tip: **Right-click the stage or press F1 to open the control panel.** It closes via OK, the X, Escape/Enter/Space, clicking outside, or F1/right-click (which also opens the control panel or menu); dismissing it fires a **Welcome to Slime Party!** announcement.
+The welcome splash shown at startup is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, and tagline. Below the blue panel is the tip: **Right-click the stage or press F1 to open the control panel.** It closes via OK, the X, Escape/Enter/Space, clicking outside, or F1/right-click (which also opens the control panel or menu); dismissing it fires a **Welcome to Slime Party!** announcement. On a fresh install the stage behind it shows Slimey on the clouds background from `default_global.json`.
 
 The About splash is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.4 • 2026 custom.fish**. Below the blue panel, before the OK button, are the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
 
 ### Persistence
 
 Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes background mode/environment/image/fit, global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
+
+When no user config exists yet, the app first loads `default_global.json` from the project root (a normal `slimeparty-global` version 2 file) and saves it as the user config. It contains the animated Sky with clouds environment and one character: **Slimey**, red, wearing sunglasses. Later launches use the user config; to see the shipped default again, remove or rename the user config file.
 
 Global settings can also be saved and loaded as simple JSON files in a `saves/` folder in the project directory:
 
@@ -131,7 +133,8 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | [15-space-background.png](screenshots/15-space-background.png) | Stage with the Space with stars animated environment |
 | [16-background-solid.png](screenshots/16-background-solid.png) | Background tab, Solid color mode |
 | [17-background-image.png](screenshots/17-background-image.png) | Background tab, Custom image mode with scaling options |
-| [18-welcome.png](screenshots/18-welcome.png) | Welcome splash shown at startup |
+| [18-welcome.png](screenshots/18-welcome.png) | Welcome splash over the default Slimey-on-clouds startup stage |
+| [19-startup-default.png](screenshots/19-startup-default.png) | Default startup stage with Slimey on the clouds background |
 
 ![Control panel with custom sprite attachments](screenshots/05-control-panel-characters.png)
 

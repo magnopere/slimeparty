@@ -24,12 +24,14 @@ var _tag_scale_label: Label
 var _ouch_slider: HSlider
 var _ouch_label: Label
 var _global_tab: VBoxContainer
+var _background_tab: VBoxContainer
 var _characters_tab: VBoxContainer
 var _lines_tab: VBoxContainer
 var _import_export_tab: VBoxContainer
 var _export_name_edit: LineEdit
 var _export_file_list: ItemList
 var _tab_global: Button
+var _tab_background: Button
 var _tab_characters: Button
 var _tab_lines: Button
 var _tab_import_export: Button
@@ -78,6 +80,13 @@ var _character_preview
 var _color_buttons: Dictionary = {}
 var _bg_option: OptionButton
 var _bg_picker: ColorPickerButton
+var _bg_mode_option: OptionButton
+var _bg_pattern_option: OptionButton
+var _bg_solid_section: VBoxContainer
+var _bg_pattern_section: VBoxContainer
+var _bg_image_section: VBoxContainer
+var _bg_image_edit: LineEdit
+var _background_file_dialog: FileDialog
 var _tags_check: CheckBox
 var _tags_label: Label
 var _file_dialog: FileDialog
@@ -142,18 +151,6 @@ func _build() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	root.add_child(top)
-	top.add_child(_label_with("Background:", 0))
-	_bg_option = OptionButton.new()
-	for preset_name in ["Green", "Blue", "Magenta", "Black", "Custom"]:
-		_bg_option.add_item(preset_name)
-	_bg_option.item_selected.connect(_on_bg_option)
-	top.add_child(_bg_option)
-	_bg_picker = ColorPickerButton.new()
-	_bg_picker.edit_alpha = false
-	_bg_picker.custom_minimum_size = Vector2(64, 0)
-	_bg_picker.color_changed.connect(_on_bg_picker)
-	_style_color_popup(_bg_picker)
-	top.add_child(_bg_picker)
 	var tags_row := HBoxContainer.new()
 	tags_row.add_theme_constant_override("separation", 8)
 	top.add_child(tags_row)
@@ -190,6 +187,14 @@ func _build() -> void:
 	_tab_global.custom_minimum_size.x = 120
 	_tab_global.toggled.connect(_on_tab_toggled.bind("global"))
 	tabs.add_child(_tab_global)
+	_tab_background = Button.new()
+	_tab_background.text = "Background"
+	_tab_background.toggle_mode = true
+	_tab_background.button_group = tab_group
+	_tab_background.focus_mode = Control.FOCUS_NONE
+	_tab_background.custom_minimum_size.x = 120
+	_tab_background.toggled.connect(_on_tab_toggled.bind("background"))
+	tabs.add_child(_tab_background)
 	_tab_characters = Button.new()
 	_tab_characters.text = "Characters"
 	_tab_characters.toggle_mode = true
@@ -218,6 +223,10 @@ func _build() -> void:
 	_global_tab = VBoxContainer.new()
 	_global_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(_global_tab)
+	_background_tab = VBoxContainer.new()
+	_background_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_background_tab.visible = false
+	root.add_child(_background_tab)
 	_characters_tab = VBoxContainer.new()
 	_characters_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_characters_tab.visible = false
@@ -259,6 +268,91 @@ func _build() -> void:
 		_tag_font_option.add_item(font_name)
 	_tag_font_option.item_selected.connect(_on_tag_font_selected)
 	tag_font_row.add_child(_tag_font_option)
+
+	# ---- background tab ----
+	var bg_heading := Label.new()
+	bg_heading.text = "Background"
+	bg_heading.add_theme_font_size_override("font_size", 20)
+	_background_tab.add_child(bg_heading)
+
+	var bg_desc := Label.new()
+	bg_desc.text = "Solid color is best for chroma keying. Pattern and custom image backgrounds replace the key color."
+	bg_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bg_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_background_tab.add_child(bg_desc)
+
+	var bg_mode_row := HBoxContainer.new()
+	bg_mode_row.add_theme_constant_override("separation", 10)
+	_background_tab.add_child(bg_mode_row)
+	bg_mode_row.add_child(_label_with("Mode", 84))
+	_bg_mode_option = OptionButton.new()
+	for mode_label in stage.BACKGROUND_MODE_LABELS:
+		_bg_mode_option.add_item(mode_label)
+	_bg_mode_option.item_selected.connect(_on_bg_mode_selected)
+	bg_mode_row.add_child(_bg_mode_option)
+
+	_bg_solid_section = VBoxContainer.new()
+	_bg_solid_section.add_theme_constant_override("separation", 9)
+	_background_tab.add_child(_bg_solid_section)
+	var bg_preset_row := HBoxContainer.new()
+	bg_preset_row.add_theme_constant_override("separation", 10)
+	_bg_solid_section.add_child(bg_preset_row)
+	bg_preset_row.add_child(_label_with("Preset", 84))
+	_bg_option = OptionButton.new()
+	for preset_name in ["Green", "Blue", "Magenta", "Black", "Custom"]:
+		_bg_option.add_item(preset_name)
+	_bg_option.item_selected.connect(_on_bg_option)
+	bg_preset_row.add_child(_bg_option)
+	var bg_color_row := HBoxContainer.new()
+	bg_color_row.add_theme_constant_override("separation", 10)
+	_bg_solid_section.add_child(bg_color_row)
+	bg_color_row.add_child(_label_with("Color", 84))
+	_bg_picker = ColorPickerButton.new()
+	_bg_picker.edit_alpha = false
+	_bg_picker.custom_minimum_size = Vector2(64, 0)
+	_bg_picker.color_changed.connect(_on_bg_picker)
+	_style_color_popup(_bg_picker)
+	bg_color_row.add_child(_bg_picker)
+
+	_bg_pattern_section = VBoxContainer.new()
+	_bg_pattern_section.visible = false
+	_bg_pattern_section.add_theme_constant_override("separation", 9)
+	_background_tab.add_child(_bg_pattern_section)
+	var bg_pattern_row := HBoxContainer.new()
+	bg_pattern_row.add_theme_constant_override("separation", 10)
+	_bg_pattern_section.add_child(bg_pattern_row)
+	bg_pattern_row.add_child(_label_with("Pattern", 84))
+	_bg_pattern_option = OptionButton.new()
+	for pattern_label in stage.BACKGROUND_PATTERN_LABELS:
+		_bg_pattern_option.add_item(pattern_label)
+	_bg_pattern_option.item_selected.connect(_on_bg_pattern_selected)
+	bg_pattern_row.add_child(_bg_pattern_option)
+
+	_bg_image_section = VBoxContainer.new()
+	_bg_image_section.visible = false
+	_bg_image_section.add_theme_constant_override("separation", 9)
+	_background_tab.add_child(_bg_image_section)
+	var bg_image_row := HBoxContainer.new()
+	bg_image_row.add_theme_constant_override("separation", 10)
+	_bg_image_section.add_child(bg_image_row)
+	bg_image_row.add_child(_label_with("Image", 84))
+	_bg_image_edit = LineEdit.new()
+	_bg_image_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bg_image_edit.placeholder_text = "PNG / JPG / WebP path"
+	_bg_image_edit.text_changed.connect(_on_bg_image_path_changed)
+	bg_image_row.add_child(_bg_image_edit)
+	var bg_browse_btn := Button.new()
+	bg_browse_btn.text = "Browse..."
+	bg_browse_btn.pressed.connect(_on_bg_image_browse)
+	bg_image_row.add_child(bg_browse_btn)
+	var bg_clear_btn := Button.new()
+	bg_clear_btn.text = "Clear"
+	bg_clear_btn.pressed.connect(_on_bg_image_clear)
+	bg_image_row.add_child(bg_clear_btn)
+	var bg_image_hint := Label.new()
+	bg_image_hint.text = "The image fills the stage and is cropped to fit."
+	bg_image_hint.add_theme_font_size_override("font_size", 12)
+	_bg_image_section.add_child(bg_image_hint)
 
 	# ---- characters content: list + editor ----
 	var content := HBoxContainer.new()
@@ -742,6 +836,16 @@ func _build() -> void:
 	_file_dialog.file_selected.connect(_on_file_selected)
 	add_child(_file_dialog)
 
+	_background_file_dialog = FileDialog.new()
+	_background_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_background_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_background_file_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Images"])
+	_background_file_dialog.title = "Choose a background image"
+	_background_file_dialog.size = Vector2i(900, 600)
+	_background_file_dialog.theme = _theme
+	_background_file_dialog.file_selected.connect(_on_background_file_selected)
+	add_child(_background_file_dialog)
+
 
 func _slider_row(title: String, slider: HSlider, value_label: Label) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -791,6 +895,12 @@ func sync() -> void:
 			preset_idx = i
 			break
 	_bg_option.select(preset_idx)
+	var mode_idx: int = stage.BACKGROUND_MODES.find(stage.background_mode)
+	_bg_mode_option.select(maxi(0, mode_idx))
+	var pattern_idx: int = stage.BACKGROUND_PATTERNS.find(stage.background_pattern)
+	_bg_pattern_option.select(maxi(0, pattern_idx))
+	_bg_image_edit.text = stage.background_image_path
+	_update_background_sections()
 	_tags_check.button_pressed = stage.show_tags
 	_tag_scale_slider.value = stage.tag_scale
 	_tag_scale_label.text = "%d%%" % int(round(float(stage.tag_scale) * 100.0))
@@ -842,6 +952,7 @@ func _on_tab_toggled(pressed: bool, tab: String) -> void:
 	if not pressed:
 		return
 	_global_tab.visible = tab == "global"
+	_background_tab.visible = tab == "background"
 	_characters_tab.visible = tab == "characters"
 	_lines_tab.visible = tab == "speaking"
 	_import_export_tab.visible = tab == "import_export"
@@ -1434,6 +1545,68 @@ func _on_color_changed(key: String, color: Color) -> void:
 	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
+
+
+func _update_background_sections() -> void:
+	if stage == null or _bg_solid_section == null:
+		return
+	_bg_solid_section.visible = stage.background_mode == "solid"
+	_bg_pattern_section.visible = stage.background_mode == "pattern"
+	_bg_image_section.visible = stage.background_mode == "image"
+
+
+func _on_bg_mode_selected(idx: int) -> void:
+	if _loading or stage == null:
+		return
+	if idx < 0 or idx >= stage.BACKGROUND_MODES.size():
+		return
+	stage.set_background_mode(stage.BACKGROUND_MODES[idx])
+	_update_background_sections()
+
+
+func _on_bg_pattern_selected(idx: int) -> void:
+	if _loading or stage == null:
+		return
+	if idx < 0 or idx >= stage.BACKGROUND_PATTERNS.size():
+		return
+	stage.set_background_pattern(stage.BACKGROUND_PATTERNS[idx])
+
+
+func _on_bg_image_path_changed(text: String) -> void:
+	if _loading or stage == null:
+		return
+	stage.set_background_image(text)
+
+
+func _on_bg_image_browse() -> void:
+	if _background_file_dialog == null:
+		return
+	var current := _bg_image_edit.text.strip_edges()
+	if current != "" and FileAccess.file_exists(current):
+		_background_file_dialog.current_path = current
+	_background_file_dialog.popup_centered()
+
+
+func _on_bg_image_clear() -> void:
+	if _loading or stage == null:
+		return
+	_loading = true
+	_bg_image_edit.text = ""
+	_loading = false
+	stage.set_background_image("")
+
+
+func _on_background_file_selected(path: String) -> void:
+	if stage == null:
+		return
+	_loading = true
+	_bg_image_edit.text = path
+	_loading = false
+	stage.set_background_image(path)
+	if stage.background_mode != "image":
+		stage.set_background_mode("image")
+		_bg_mode_option.select(stage.BACKGROUND_MODES.find("image"))
+		_update_background_sections()
 
 
 func _on_bg_option(idx: int) -> void:

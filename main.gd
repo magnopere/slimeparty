@@ -18,6 +18,13 @@ const KEY_PRESETS: Array[Color] = [
 	Color(1.0, 0.0, 1.0),   # magenta
 	Color(0.0, 0.0, 0.0),   # black
 ]
+const BACKGROUND_MODES: Array[String] = ["solid", "pattern", "image"]
+const BACKGROUND_MODE_LABELS: Array[String] = ["Solid color", "Pattern", "Custom image"]
+const BACKGROUND_PATTERNS: Array[String] = ["sky", "space"]
+const BACKGROUND_PATTERN_LABELS: Array[String] = ["Sky with clouds", "Space with stars"]
+const BACKGROUND_STAR_COLORS: Array[Color] = [
+	Color("ffffff"), Color("ffe8a3"), Color("9ed8ff"), Color("d6c6ff"),
+]
 const NAME_POOL: Array[String] = [
 	"Rin", "Mika", "Juno", "Tess", "Oli", "Wren", "Pip", "Ash",
 	"Nico", "Bea", "Sol", "Kit", "Moss", "Rue", "Ivy", "Fen",
@@ -134,6 +141,11 @@ const BALL_COLORS: Array[Color] = [
 
 var rng := RandomNumberGenerator.new()
 var key_color := Color(0.0, 1.0, 0.0)
+var background_mode := "solid"
+var background_pattern := "sky"
+var background_image_path := ""
+var _star_field: Array[Dictionary] = []
+var _star_field_size := Vector2i.ZERO
 var show_tags := true
 var characters: Array[Dictionary] = []
 var balls: Array[Dictionary] = []
@@ -385,6 +397,28 @@ func set_key_color(c: Color) -> void:
 	save_config()
 
 
+func set_background_mode(mode: String) -> void:
+	if not BACKGROUND_MODES.has(mode):
+		return
+	background_mode = mode
+	queue_redraw()
+	save_config()
+
+
+func set_background_pattern(pattern: String) -> void:
+	if not BACKGROUND_PATTERNS.has(pattern):
+		return
+	background_pattern = pattern
+	queue_redraw()
+	save_config()
+
+
+func set_background_image(path: String) -> void:
+	background_image_path = path
+	queue_redraw()
+	save_config()
+
+
 func set_tag_scale(v: float) -> void:
 	tag_scale = clampf(v, 0.5, 2.5)
 	queue_redraw()
@@ -517,6 +551,9 @@ func save_config() -> void:
 	var out := {
 		"version": 2,
 		"key_color": key_color.to_html(false),
+		"background_mode": background_mode,
+		"background_pattern": background_pattern,
+		"background_image": background_image_path,
 		"tag_scale": tag_scale,
 		"show_tags": show_tags,
 		"ouch_threshold": ouch_threshold,
@@ -545,6 +582,13 @@ func _load_config() -> bool:
 		return false
 	var width := _stage_width()
 	key_color = Color.from_string(str(parsed.get("key_color", "00ff00")), Color(0.0, 1.0, 0.0))
+	background_mode = str(parsed.get("background_mode", "solid"))
+	if not BACKGROUND_MODES.has(background_mode):
+		background_mode = "solid"
+	background_pattern = str(parsed.get("background_pattern", "sky"))
+	if not BACKGROUND_PATTERNS.has(background_pattern):
+		background_pattern = "sky"
+	background_image_path = str(parsed.get("background_image", ""))
 	tag_scale = clampf(float(parsed.get("tag_scale", parsed.get("character_scale", 1.0))), 0.5, 2.5)
 	show_tags = bool(parsed.get("show_tags", true))
 	ouch_threshold = clampf(float(parsed.get("ouch_threshold", 350.0)), 50.0, 1200.0)
@@ -701,6 +745,9 @@ func _global_config_data() -> Dictionary:
 		"format": "slimeparty-global",
 		"version": 2,
 		"key_color": key_color.to_html(false),
+		"background_mode": background_mode,
+		"background_pattern": background_pattern,
+		"background_image": background_image_path,
 		"tag_scale": tag_scale,
 		"show_tags": show_tags,
 		"ouch_threshold": ouch_threshold,
@@ -742,6 +789,13 @@ func load_global_config(raw_name: String) -> Dictionary:
 	if data.has("format") and str(data["format"]) != "slimeparty-global":
 		return {"ok": false, "message": "%s is not a Slime Party global config." % file_name}
 	key_color = Color.from_string(str(data.get("key_color", key_color.to_html(false))), key_color)
+	var loaded_bg_mode := str(data.get("background_mode", background_mode))
+	if BACKGROUND_MODES.has(loaded_bg_mode):
+		background_mode = loaded_bg_mode
+	var loaded_bg_pattern := str(data.get("background_pattern", background_pattern))
+	if BACKGROUND_PATTERNS.has(loaded_bg_pattern):
+		background_pattern = loaded_bg_pattern
+	background_image_path = str(data.get("background_image", background_image_path))
 	tag_scale = clampf(float(data.get("tag_scale", tag_scale)), 0.5, 2.5)
 	show_tags = bool(data.get("show_tags", show_tags))
 	ouch_threshold = clampf(float(data.get("ouch_threshold", ouch_threshold)), 50.0, 1200.0)
@@ -1274,12 +1328,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_1, KEY_KP_1:
+				set_background_mode("solid")
 				set_key_color(KEY_PRESETS[0])
 			KEY_2, KEY_KP_2:
+				set_background_mode("solid")
 				set_key_color(KEY_PRESETS[1])
 			KEY_3, KEY_KP_3:
+				set_background_mode("solid")
 				set_key_color(KEY_PRESETS[2])
 			KEY_4, KEY_KP_4:
+				set_background_mode("solid")
 				set_key_color(KEY_PRESETS[3])
 			KEY_T:
 				show_tags = not show_tags
@@ -2844,9 +2902,88 @@ func _draw_overlays(tops_by_index: Array[float]) -> void:
 # Drawing
 # ---------------------------------------------------------------------------
 
+func _draw_background(size: Vector2) -> void:
+	if background_mode == "image":
+		var tex: Texture2D = texture_for(background_image_path) if background_image_path != "" else null
+		if tex != null:
+			var ts := tex.get_size()
+			if ts.x > 0.0 and ts.y > 0.0:
+				var cover: float = maxf(size.x / ts.x, size.y / ts.y)
+				var draw_size := ts * cover
+				draw_texture_rect(tex, Rect2((size - draw_size) * 0.5, draw_size), false)
+				return
+		draw_rect(Rect2(Vector2.ZERO, size), key_color, true)
+		return
+	if background_mode == "pattern":
+		if background_pattern == "space":
+			_draw_space_background(size)
+		else:
+			_draw_sky_background(size)
+		return
+	draw_rect(Rect2(Vector2.ZERO, size), key_color, true)
+
+
+func _draw_sky_background(size: Vector2) -> void:
+	var top_col := Color("8ad8ff")
+	var bottom_col := Color("4fb3ea")
+	var bands := 16
+	for i in bands:
+		var t := float(i) / float(bands - 1)
+		var band_h := size.y / float(bands)
+		draw_rect(Rect2(0.0, float(i) * band_h, size.x, band_h + 1.0), top_col.lerp(bottom_col, t))
+	var u: float = clampf(size.y / 720.0, 0.6, 2.0)
+	var clouds := [
+		[Vector2(0.14, 0.22), 1.0], [Vector2(0.46, 0.31), 0.8],
+		[Vector2(0.76, 0.19), 1.15], [Vector2(0.30, 0.55), 0.65],
+		[Vector2(0.67, 0.57), 0.75], [Vector2(0.92, 0.46), 0.55],
+	]
+	for item in clouds:
+		_draw_background_cloud(Vector2(item[0].x * size.x, item[0].y * size.y), u * float(item[1]))
+
+
+func _draw_background_cloud(center: Vector2, s: float) -> void:
+	var u: float = maxf(2.0, round(4.0 * s))
+	var white := Color("ffffff")
+	var shade := Color("d9f1ff")
+	draw_rect(Rect2(center.x - 16.0 * u, center.y - 2.0 * u, 32.0 * u, 5.0 * u), white)
+	draw_rect(Rect2(center.x - 10.0 * u, center.y - 6.0 * u, 20.0 * u, 7.0 * u), white)
+	draw_rect(Rect2(center.x - 4.0 * u, center.y - 9.0 * u, 10.0 * u, 6.0 * u), white)
+	draw_rect(Rect2(center.x + 8.0 * u, center.y - 4.0 * u, 6.0 * u, 5.0 * u), white)
+	draw_rect(Rect2(center.x - 14.0 * u, center.y + 1.0 * u, 28.0 * u, 2.0 * u), shade)
+
+
+func _draw_space_background(size: Vector2) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("070b18"), true)
+	var sz := Vector2i(int(size.x), int(size.y))
+	if _star_field_size != sz or _star_field.is_empty():
+		_star_field_size = sz
+		_star_field.clear()
+		var star_rng := RandomNumberGenerator.new()
+		star_rng.seed = 0x51A7E
+		var count: int = int(clampf(size.x * size.y / 7000.0, 60.0, 260.0))
+		for i in count:
+			var star_pos := Vector2(floor(star_rng.randf() * size.x), floor(star_rng.randf() * size.y))
+			var star_size := 1
+			if star_rng.randf() < 0.35:
+				star_size = 2
+			if star_rng.randf() < 0.12:
+				star_size = 3
+			var col: Color = BACKGROUND_STAR_COLORS[star_rng.randi() % BACKGROUND_STAR_COLORS.size()]
+			col.a = star_rng.randf_range(0.55, 1.0)
+			_star_field.append({"pos": star_pos, "size": star_size, "color": col})
+	for star in _star_field:
+		var sp: int = int(star["size"])
+		var p: Vector2 = star["pos"]
+		var col: Color = star["color"]
+		draw_rect(Rect2(p, Vector2(sp, sp)), col, true)
+		if sp >= 3:
+			draw_rect(Rect2(p.x - sp, p.y + sp * 0.5, sp * 3, 1), col, true)
+			draw_rect(Rect2(p.x + sp * 0.5, p.y - sp, 1, sp * 3), col, true)
+
+
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, size), key_color, true)
+	_draw_background(size)
 	if party_mode_active:
 		_draw_party_lights(size)
 	var ground_y := size.y - 26.0

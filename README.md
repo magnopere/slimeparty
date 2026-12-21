@@ -25,7 +25,7 @@ Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes �
 - **Windows 95 controls** — a tabbed control panel for global, character, speaking, and import/export settings, with a scrollable character list and a live square character preview, plus a separate Conductor window for firing stage events.
 - **Config import/export** — save/load full global snapshots (including every character) under `saves/global`, and reusable per-character schemas under `saves/characters` from the Characters tab.
 - **Conductor events** — **Jump all**, **Test announcement**, and **Party mode** (colored spotlights, falling confetti, and temporary sunglasses for everyone).
-- **Chroma-key backgrounds** — green, blue, magenta, black, or a custom color, ready to key out in OBS or another recorder.
+- **Backgrounds** — solid chroma-key colors (green, blue, magenta, black, or custom), two test patterns (sky with clouds, space with stars), or a custom image.
 
 ![Party mode with spotlights, confetti, and sunglasses](docs/screenshots/02-party-mode.png)
 

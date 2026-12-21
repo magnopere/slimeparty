@@ -58,9 +58,10 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 
 ### Control panel
 
-The **Slime Party Controls (detached)** window is a resizable Win95-style panel with four main tabs, plus a top bar for the background color/preset and the Name tags toggle.
+The **Slime Party Controls (detached)** window is a resizable Win95-style panel with five main tabs, plus a top bar for the Name tags toggle and the Hide (F1) button.
 
 - **Global:** Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
+- **Background:** switch between **Solid color**, **Pattern**, and **Custom image**. Solid color offers Green, Blue, Magenta, Black, and Custom plus a color picker (best for chroma keying). Pattern offers two test patterns: **Sky with clouds** and **Space with stars**. Custom image takes a PNG/JPG/WebP path (Browse/Clear) and fills the stage, cropped to fit.
 - **Characters:** character list on the left with its own scrollbar; the list's height adapts to the control window, and a square live preview sits under the list showing the selected character with all current appearance options (body/sprite, hat, accessory, attachment points, and scales). The selected character's options are on the right, split into sub-tabs:
   - **Edit:** all of the per-character options described above (name, stats, hat, accessory, sprite paths/variants, attachment selector, scales, body color).
   - **Import/Export:** save the selected character's setup as a reusable JSON schema in `saves/characters/`, or load a saved schema onto them. Loading replaces their settings but keeps their current position and facing.
@@ -92,14 +93,14 @@ The About splash is a centered Win95-style dialog with a blue panel containing t
 
 ### Persistence
 
-Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
+Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes background mode/pattern/image, global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
 
 Global settings can also be saved and loaded as simple JSON files in a `saves/` folder in the project directory:
 
 - `saves/global/` — full global snapshots (global Import/Export tab)
 - `saves/characters/` — reusable per-character schemas (Characters → Import/Export subtab)
 
-Global export files contain the background color, name tag settings, ouch speed, speech lines, bubble scale/time/font, name tag font, and every character setup (names, stats, colors, hats, accessories, attachment points/scales, sprite paths, and variants). Local save files under `saves/` are gitignored. Older global-only files still load their global settings but leave the current characters alone.
+Global export files contain the background mode/pattern/image and color, name tag settings, ouch speed, speech lines, bubble scale/time/font, name tag font, and every character setup (names, stats, colors, hats, accessories, attachment points/scales, sprite paths, and variants). Local save files under `saves/` are gitignored. Older global-only files still load their global settings but leave the current characters alone.
 
 Character schemas contain one character's editable setup — name, stats, body color, hat/accessory, attachment points/scales, and sprite paths/variants/toggles — without position data. Loading a schema onto the selected character replaces those settings and keeps the character where they are. Schema files use `"format": "slimeparty-character"` and a `character` object.
 
@@ -121,6 +122,9 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | [10-about.png](screenshots/10-about.png) | The About splash |
 | [11-import-export.png](screenshots/11-import-export.png) | Control panel, Import/Export tab for global config files |
 | [12-character-import-export.png](screenshots/12-character-import-export.png) | Characters tab, Import/Export subtab for reusable character schemas |
+| [13-background-tab.png](screenshots/13-background-tab.png) | Control panel, Background tab with pattern mode selected |
+| [14-sky-background.png](screenshots/14-sky-background.png) | Stage with the Sky with clouds test pattern |
+| [15-space-background.png](screenshots/15-space-background.png) | Stage with the Space with stars test pattern |
 
 ![Control panel with custom sprite attachments](screenshots/05-control-panel-characters.png)
 

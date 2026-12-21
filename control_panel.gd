@@ -195,6 +195,8 @@ func _build() -> void:
 	_tab_import_export.toggled.connect(_on_tab_toggled.bind("import_export"))
 	tabs.add_child(_tab_import_export)
 
+	root.add_child(HSeparator.new())
+
 	_global_tab = VBoxContainer.new()
 	_global_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(_global_tab)

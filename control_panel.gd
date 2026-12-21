@@ -25,9 +25,13 @@ var _ouch_label: Label
 var _global_tab: VBoxContainer
 var _characters_tab: VBoxContainer
 var _lines_tab: VBoxContainer
+var _import_export_tab: VBoxContainer
+var _export_name_edit: LineEdit
+var _export_file_list: ItemList
 var _tab_global: Button
 var _tab_characters: Button
 var _tab_lines: Button
+var _tab_import_export: Button
 var _tag_font_option: OptionButton
 var _lines_list: ItemList
 var _line_edit: LineEdit
@@ -191,6 +195,14 @@ func _build() -> void:
 	_tab_lines.custom_minimum_size.x = 120
 	_tab_lines.toggled.connect(_on_tab_toggled.bind("speaking"))
 	tabs.add_child(_tab_lines)
+	_tab_import_export = Button.new()
+	_tab_import_export.text = "Import/Export"
+	_tab_import_export.toggle_mode = true
+	_tab_import_export.button_group = tab_group
+	_tab_import_export.focus_mode = Control.FOCUS_NONE
+	_tab_import_export.custom_minimum_size.x = 120
+	_tab_import_export.toggled.connect(_on_tab_toggled.bind("import_export"))
+	tabs.add_child(_tab_import_export)
 
 	_global_tab = VBoxContainer.new()
 	_global_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -203,6 +215,10 @@ func _build() -> void:
 	_lines_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_lines_tab.visible = false
 	root.add_child(_lines_tab)
+	_import_export_tab = VBoxContainer.new()
+	_import_export_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_import_export_tab.visible = false
+	root.add_child(_import_export_tab)
 
 	# ---- global settings ----
 	_tag_scale_slider = HSlider.new()
@@ -559,6 +575,48 @@ func _build() -> void:
 	_speech_font_option.item_selected.connect(_on_speech_font_selected)
 	font_row.add_child(_speech_font_option)
 
+	# ---- import / export tab ----
+	var export_heading := Label.new()
+	export_heading.text = "Global config"
+	export_heading.add_theme_font_size_override("font_size", 20)
+	_import_export_tab.add_child(export_heading)
+
+	var export_description := Label.new()
+	export_description.text = "Save your global settings to a simple JSON file in saves/global, or load a saved one. Character-specific files will live in saves/characters later."
+	export_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	export_description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_import_export_tab.add_child(export_description)
+
+	var export_name_row := HBoxContainer.new()
+	export_name_row.add_theme_constant_override("separation", 10)
+	_import_export_tab.add_child(export_name_row)
+	export_name_row.add_child(_label_with("File name", 84))
+	_export_name_edit = LineEdit.new()
+	_export_name_edit.text = "slimeparty_global"
+	_export_name_edit.placeholder_text = "slimeparty_global"
+	_export_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	export_name_row.add_child(_export_name_edit)
+
+	var export_buttons := HBoxContainer.new()
+	export_buttons.add_theme_constant_override("separation", 8)
+	_import_export_tab.add_child(export_buttons)
+	var export_save_btn := Button.new()
+	export_save_btn.text = "Save current config"
+	export_save_btn.pressed.connect(_on_export_save_pressed)
+	export_buttons.add_child(export_save_btn)
+	var export_load_btn := Button.new()
+	export_load_btn.text = "Load config"
+	export_load_btn.pressed.connect(_on_export_load_pressed)
+	export_buttons.add_child(export_load_btn)
+
+	_import_export_tab.add_child(_label_with("Saved global configs", 0))
+	_export_file_list = ItemList.new()
+	_export_file_list.custom_minimum_size.y = 160
+	_export_file_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_export_file_list.item_selected.connect(_on_export_file_selected)
+	_export_file_list.item_activated.connect(_on_export_file_activated)
+	_import_export_tab.add_child(_export_file_list)
+
 	var footer_margin := MarginContainer.new()
 	footer_margin.add_theme_constant_override("margin_left", 10)
 	footer_margin.add_theme_constant_override("margin_top", 0)
@@ -687,8 +745,11 @@ func _on_tab_toggled(pressed: bool, tab: String) -> void:
 	_global_tab.visible = tab == "global"
 	_characters_tab.visible = tab == "characters"
 	_lines_tab.visible = tab == "speaking"
+	_import_export_tab.visible = tab == "import_export"
 	if tab == "speaking":
 		_load_lines()
+	elif tab == "import_export":
+		_refresh_export_files()
 
 
 func _on_speaking_tab_toggled(pressed: bool, tab: String) -> void:
@@ -698,6 +759,47 @@ func _on_speaking_tab_toggled(pressed: bool, tab: String) -> void:
 	_speaking_settings_panel.visible = tab == "settings"
 	if tab == "lines":
 		_load_lines()
+
+
+func _refresh_export_files() -> void:
+	if stage == null or _export_file_list == null:
+		return
+	var current := _export_name_edit.text.strip_edges()
+	_export_file_list.clear()
+	for fname in stage.list_global_config_files():
+		_export_file_list.add_item(fname)
+		if fname == current:
+			_export_file_list.select(_export_file_list.item_count - 1)
+
+
+func _on_export_file_selected(idx: int) -> void:
+	if _export_file_list == null or idx < 0 or idx >= _export_file_list.item_count:
+		return
+	_export_name_edit.text = _export_file_list.get_item_text(idx)
+
+
+func _on_export_file_activated(idx: int) -> void:
+	_on_export_file_selected(idx)
+	_on_export_load_pressed()
+
+
+func _on_export_save_pressed() -> void:
+	if stage == null:
+		return
+	var result: Dictionary = stage.save_global_config(_export_name_edit.text)
+	_status.text = str(result.get("message", ""))
+	if bool(result.get("ok", false)):
+		_export_name_edit.text = str(result.get("file", _export_name_edit.text))
+		_refresh_export_files()
+
+
+func _on_export_load_pressed() -> void:
+	if stage == null:
+		return
+	var result: Dictionary = stage.load_global_config(_export_name_edit.text)
+	if bool(result.get("ok", false)):
+		sync()
+	_status.text = str(result.get("message", ""))
 
 
 func _on_speech_scale_changed(v: float) -> void:

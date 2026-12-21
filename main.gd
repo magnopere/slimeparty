@@ -1,6 +1,9 @@
 extends Node2D
 
 const CONFIG_PATH := "user://slimeparty_config.json"
+const SAVES_ROOT := "res://saves"
+const GLOBAL_SAVES_SUBDIR := "global"
+const CHARACTER_SAVES_SUBDIR := "characters"
 const ControlPanelScript = preload("res://control_panel.gd")
 const ConductorPanelScript = preload("res://conductor_panel.gd")
 const Win95Theme = preload("res://win95_theme.gd")
@@ -236,6 +239,7 @@ func _ready() -> void:
 		for i in 9:
 			characters.append(_make_character(_stage_width()))
 		save_config()
+	_ensure_save_dirs()
 	_apply_tag_font()
 	_apply_speech_font()
 	_create_control_window()
@@ -556,6 +560,107 @@ func _load_config() -> bool:
 			c["phase"] = float(item.get("phase", c["phase"]))
 			characters.append(c)
 	return true
+
+
+func _ensure_save_dirs() -> void:
+	var root_dir := ProjectSettings.globalize_path(SAVES_ROOT)
+	DirAccess.make_dir_recursive_absolute(root_dir.path_join(GLOBAL_SAVES_SUBDIR))
+	DirAccess.make_dir_recursive_absolute(root_dir.path_join(CHARACTER_SAVES_SUBDIR))
+
+
+func global_save_dir() -> String:
+	var dir := ProjectSettings.globalize_path(SAVES_ROOT).path_join(GLOBAL_SAVES_SUBDIR)
+	DirAccess.make_dir_recursive_absolute(dir)
+	return dir
+
+
+func _global_save_file_name(raw_name: String) -> String:
+	var file_name := raw_name.strip_edges()
+	for bad in ["/", "\\", ":", "*", "?", "\"", "<", ">", "|"]:
+		file_name = file_name.replace(bad, "")
+	file_name = file_name.strip_edges()
+	if file_name == "":
+		return ""
+	if not file_name.to_lower().ends_with(".json"):
+		file_name += ".json"
+	return file_name
+
+
+func list_global_config_files() -> Array[String]:
+	var files: Array[String] = []
+	var dir_path := global_save_dir()
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return files
+	for f in dir.get_files():
+		if f.to_lower().ends_with(".json"):
+			files.append(f)
+	files.sort()
+	return files
+
+
+func _global_config_data() -> Dictionary:
+	return {
+		"format": "slimeparty-global",
+		"version": 1,
+		"key_color": key_color.to_html(false),
+		"tag_scale": tag_scale,
+		"show_tags": show_tags,
+		"ouch_threshold": ouch_threshold,
+		"speech_lines": speech_lines.duplicate(),
+		"speech_bubble_scale": speech_bubble_scale,
+		"speech_duration": speech_duration,
+		"speech_font": speech_font_index,
+		"tag_font": tag_font_index,
+	}
+
+
+func save_global_config(raw_name: String) -> Dictionary:
+	var file_name := _global_save_file_name(raw_name)
+	if file_name == "":
+		return {"ok": false, "message": "Enter a file name."}
+	var path := global_save_dir().path_join(file_name)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return {"ok": false, "message": "Could not write saves/global/%s." % file_name}
+	f.store_string(JSON.stringify(_global_config_data(), "  "))
+	return {"ok": true, "file": file_name, "message": "Saved saves/global/%s." % file_name}
+
+
+func load_global_config(raw_name: String) -> Dictionary:
+	var file_name := _global_save_file_name(raw_name)
+	if file_name == "":
+		return {"ok": false, "message": "Enter a file name."}
+	var path := global_save_dir().path_join(file_name)
+	if not FileAccess.file_exists(path):
+		return {"ok": false, "message": "File not found: saves/global/%s." % file_name}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {"ok": false, "message": "Could not read saves/global/%s." % file_name}
+	var parsed = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {"ok": false, "message": "Could not read a config from %s." % file_name}
+	var data: Dictionary = parsed
+	if data.has("format") and str(data["format"]) != "slimeparty-global":
+		return {"ok": false, "message": "%s is not a Slime Party global config." % file_name}
+	key_color = Color.from_string(str(data.get("key_color", key_color.to_html(false))), key_color)
+	tag_scale = clampf(float(data.get("tag_scale", tag_scale)), 0.5, 2.5)
+	show_tags = bool(data.get("show_tags", show_tags))
+	ouch_threshold = clampf(float(data.get("ouch_threshold", ouch_threshold)), 50.0, 1200.0)
+	if data.has("speech_lines") and typeof(data["speech_lines"]) == TYPE_ARRAY:
+		speech_lines.clear()
+		for item in data["speech_lines"]:
+			if typeof(item) == TYPE_STRING:
+				speech_lines.append(str(item))
+	speech_bubble_scale = clampf(float(data.get("speech_bubble_scale", speech_bubble_scale)), 0.5, 2.0)
+	speech_duration = clampf(float(data.get("speech_duration", speech_duration)), 1.0, 10.0)
+	speech_font_index = clampi(int(data.get("speech_font", speech_font_index)), 0, SPEECH_FONT_PATHS.size() - 1)
+	tag_font_index = clampi(int(data.get("tag_font", tag_font_index)), 0, SPEECH_FONT_PATHS.size() - 1)
+	_apply_tag_font()
+	_apply_speech_font()
+	queue_redraw()
+	save_config()
+	return {"ok": true, "file": file_name, "message": "Loaded saves/global/%s." % file_name}
 
 
 func _exit_tree() -> void:

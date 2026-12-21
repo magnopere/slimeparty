@@ -57,13 +57,14 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 
 ### Control panel
 
-The **Slime Party Controls** window is a resizable Win95-style panel with three main tabs, plus a top bar for the background color/preset and the Name tags toggle.
+The **Slime Party Controls** window is a resizable Win95-style panel with four main tabs, plus a top bar for the background color/preset and the Name tags toggle.
 
 - **Global:** Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
 - **Characters:** character list and the per-character editor described above.
 - **Speaking:** two sub-tabs:
   - **Lines:** the global voice-line list editor.
   - **Settings:** bubble scale, bubble time, and speech font.
+- **Import/Export:** save the current global settings to a simple JSON file in `saves/global/`, or load a previously saved file. Saved global configs are listed in the tab; clicking a file fills in its name, and double-clicking it loads it. Only global settings are included right now (no characters). `saves/characters/` is created for future character-specific config files.
 
 The panel has a Hide (F1) button and can also be hidden with F1 from the stage.
 
@@ -88,7 +89,14 @@ The About splash is a centered Win95-style dialog with a CRT-and-slime logo, the
 
 ### Persistence
 
-Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory. This includes global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
+Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient.
+
+Global settings can also be saved and loaded as simple JSON files in a `saves/` folder in the project directory:
+
+- `saves/global/` — global config files (Import/Export tab)
+- `saves/characters/` — reserved for character-specific config files later
+
+Export files contain only global settings: background color, name tag settings, ouch speed, speech lines, bubble scale/time/font, and name tag font. Local save files under `saves/` are gitignored.
 
 ## Screenshots
 
@@ -106,6 +114,7 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | [08-conductor.png](screenshots/08-conductor.png) | Conductor events window |
 | [09-slime-settings.png](screenshots/09-slime-settings.png) | The in-stage Slime settings dialog |
 | [10-about.png](screenshots/10-about.png) | The About splash |
+| [11-import-export.png](screenshots/11-import-export.png) | Control panel, Import/Export tab for global config files |
 
 ![Control panel with custom sprite attachments](screenshots/05-control-panel-characters.png)
 

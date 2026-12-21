@@ -14,3 +14,6 @@ AGENTS.md
 # Uncurated dev previews (docs/screenshots holds the documentation set)
 /*.png
 !/icon.png
+
+# Local exported config files
+/saves/

@@ -22,7 +22,7 @@ Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes �
 - **Hats and accessories** — Santa hats, Golden crowns, Ghastly Gibuses, and sunglasses. Custom sprites get a drag-to-place attachment editor with separate hat and accessory scale controls.
 - **Name tags and speech** — configurable name tags, editable global speech lines, speech bubbles, and top-of-screen announcements. Characters occasionally chatter on their own, or when you click them.
 - **Physics toys** — balls and boxes with adjustable physics. Characters hop, bounce, squish, collide, get dragged around, and bounce off each other.
-- **Windows 95 controls** — a tabbed control panel for global, character, speaking, and import/export settings, plus a separate Conductor window for firing stage events.
+- **Windows 95 controls** — a tabbed control panel for global, character, speaking, and import/export settings, with a scrollable character list and a live square character preview, plus a separate Conductor window for firing stage events.
 - **Config import/export** — save/load full global snapshots (including every character) under `saves/global`, and reusable per-character schemas under `saves/characters` from the Characters tab.
 - **Conductor events** — **Jump all**, **Test announcement**, and **Party mode** (colored spotlights, falling confetti, and temporary sunglasses for everyone).
 - **Chroma-key backgrounds** — green, blue, magenta, black, or a custom color, ready to key out in OBS or another recorder.
@@ -47,7 +47,7 @@ To use it as an overlay, capture the Slime Party stage window (or your display) 
 
 The full feature overview and screenshot gallery are in [docs/README.md](docs/README.md). The documentation screenshots live in [docs/screenshots](docs/screenshots).
 
-![Control panel with character settings and custom sprite attachments](docs/screenshots/05-control-panel-characters.png)
+![Control panel with character list, live preview, and custom sprite attachments](docs/screenshots/05-control-panel-characters.png)
 
 ## License
 

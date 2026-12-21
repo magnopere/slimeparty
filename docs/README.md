@@ -60,7 +60,7 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 The **Slime Party Controls** window is a resizable Win95-style panel with four main tabs, plus a top bar for the background color/preset and the Name tags toggle.
 
 - **Global:** Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
-- **Characters:** character list on the left, with the selected character's options on the right split into sub-tabs:
+- **Characters:** character list on the left with its own scrollbar; the list's height adapts to the control window, and a square live preview sits under the list showing the selected character with all current appearance options (body/sprite, hat, accessory, attachment points, and scales). The selected character's options are on the right, split into sub-tabs:
   - **Edit:** all of the per-character options described above (name, stats, hat, accessory, sprite paths/variants, attachment selector, scales, body color).
   - **Import/Export:** save the selected character's setup as a reusable JSON schema in `saves/characters/`, or load a saved schema onto them. Loading replaces their settings but keeps their current position and facing.
 - **Speaking:** two sub-tabs:
@@ -112,7 +112,7 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | [02-party-mode.png](screenshots/02-party-mode.png) | Party mode: forced sunglasses, colored spotlights, and confetti |
 | [03-context-menu.png](screenshots/03-context-menu.png) | The background right-click menu |
 | [04-control-panel-global.png](screenshots/04-control-panel-global.png) | Control panel, Global tab |
-| [05-control-panel-characters.png](screenshots/05-control-panel-characters.png) | Control panel, Characters tab with a custom sprite and attachment selector |
+| [05-control-panel-characters.png](screenshots/05-control-panel-characters.png) | Control panel, Characters tab with scrollable list, live square preview, and custom sprite editor |
 | [06-control-panel-speaking-lines.png](screenshots/06-control-panel-speaking-lines.png) | Control panel, Speaking → Lines |
 | [07-control-panel-speaking-settings.png](screenshots/07-control-panel-speaking-settings.png) | Control panel, Speaking → Settings |
 | [08-conductor.png](screenshots/08-conductor.png) | Conductor events window |

@@ -4,6 +4,7 @@ const Win95Theme = preload("res://win95_theme.gd")
 const TitleBarScript = preload("res://win95_titlebar.gd")
 const ResizeGripScript = preload("res://resize_grip.gd")
 const AttachmentSelectorScript = preload("res://attachment_selector.gd")
+const CharacterPreviewScript = preload("res://character_preview.gd")
 
 var stage
 var _theme: Theme
@@ -73,6 +74,7 @@ var _char_subtab_edit: Button
 var _char_subtab_import_export: Button
 var _character_export_name_edit: LineEdit
 var _character_export_file_list: ItemList
+var _character_preview
 var _color_buttons: Dictionary = {}
 var _bg_option: OptionButton
 var _bg_picker: ColorPickerButton
@@ -92,6 +94,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 	sync()
+	resized.connect(_queue_character_list_height_update)
+	call_deferred("_queue_character_list_height_update")
 
 
 func _label_with(text: String, min_width: float) -> Label:
@@ -264,10 +268,11 @@ func _build() -> void:
 
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 250
+	left.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	left.add_theme_constant_override("separation", 7)
 	content.add_child(left)
 	_list = ItemList.new()
-	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.size_flags_vertical = Control.SIZE_FILL
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.item_selected.connect(_on_select)
 	left.add_child(_list)
@@ -284,6 +289,13 @@ func _build() -> void:
 	remove_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	remove_btn.pressed.connect(_on_remove)
 	list_btns.add_child(remove_btn)
+
+	_character_preview = CharacterPreviewScript.new()
+	_character_preview.stage = stage
+	_character_preview.custom_minimum_size = Vector2(160, 160)
+	_character_preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_character_preview.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	left.add_child(_character_preview)
 
 	_character_side = VBoxContainer.new()
 	_character_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -833,12 +845,43 @@ func _on_tab_toggled(pressed: bool, tab: String) -> void:
 	_characters_tab.visible = tab == "characters"
 	_lines_tab.visible = tab == "speaking"
 	_import_export_tab.visible = tab == "import_export"
+	if tab == "characters":
+		_queue_character_list_height_update()
 	if tab == "speaking":
 		_load_lines()
 	elif tab == "import_export":
 		_refresh_export_files()
 	elif tab == "characters" and _char_import_export_panel.visible:
 		_refresh_character_files()
+
+
+func _queue_character_list_height_update() -> void:
+	_deferred_character_list_height_update()
+
+
+func _deferred_character_list_height_update() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_update_character_list_height()
+
+
+func _update_character_list_height() -> void:
+	if _list == null or _characters_tab == null or _status == null:
+		return
+	if not _characters_tab.visible:
+		return
+	var panel_y := get_global_rect().position.y
+	var list_top := _characters_tab.get_global_rect().position.y - panel_y
+	var footer_top := _status.get_global_rect().position.y - panel_y
+	var available := footer_top - list_top - 10.0
+	# Add/Remove row + two VBox separations + square preview under the list.
+	var height := maxf(60.0, available - 32.0 - 14.0 - 160.0)
+	_list.custom_minimum_size.y = height
+
+
+func _refresh_character_preview() -> void:
+	if _character_preview != null:
+		_character_preview.queue_redraw()
 
 
 func _on_character_tab_toggled(pressed: bool, tab: String) -> void:
@@ -1030,6 +1073,8 @@ func _load_editor() -> void:
 	var valid: bool = _selected >= 0 and _selected < stage.characters.size()
 	_character_side.visible = valid
 	_editor.visible = valid
+	if _character_preview != null:
+		_character_preview.set_character(_selected if valid else -1)
 	if not valid:
 		_status.text = ""
 		return
@@ -1092,6 +1137,7 @@ func _update_sprite_controls() -> void:
 
 func _refresh_preview() -> void:
 	_attachment_section.visible = false
+	_refresh_character_preview()
 	_status.text = ""
 	if _selected < 0 or _selected >= stage.characters.size():
 		return
@@ -1128,12 +1174,14 @@ func _on_attachment_changed(which: String, x: float, y: float) -> void:
 		c["accessory_x"] = x
 		c["accessory_y"] = y
 	stage.queue_redraw()
+	_refresh_character_preview()
 
 
 func _on_attachment_finished() -> void:
 	if _selected < 0 or _selected >= stage.characters.size():
 		return
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1146,6 +1194,7 @@ func _on_hat_scale_changed(v: float) -> void:
 	_attachment_selector.hat_scale = v
 	_attachment_selector.queue_redraw()
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1158,6 +1207,7 @@ func _on_accessory_scale_changed(v: float) -> void:
 	_attachment_selector.accessory_scale = v
 	_attachment_selector.queue_redraw()
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1202,6 +1252,7 @@ func _on_name_changed(text: String) -> void:
 	stage.characters[_selected]["name"] = text
 	_list.set_item_text(_selected, text if text != "" else "(unnamed)")
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1212,6 +1263,7 @@ func _on_speed_changed(v: float) -> void:
 		return
 	stage.characters[_selected]["speed"] = v
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1222,6 +1274,7 @@ func _on_jump_changed(v: float) -> void:
 		return
 	stage.characters[_selected]["jump"] = v
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1232,6 +1285,7 @@ func _on_scale_changed(v: float) -> void:
 		return
 	stage.characters[_selected]["scale"] = v
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1243,6 +1297,7 @@ func _on_hat_selected(idx: int) -> void:
 		return
 	stage.characters[_selected]["hat"] = stage.HAT_OPTIONS[idx]
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	_refresh_preview()
 	stage.sync_slime_dialog()
@@ -1255,6 +1310,7 @@ func _on_accessory_selected(idx: int) -> void:
 		return
 	stage.characters[_selected]["accessory"] = stage.ACCESSORY_OPTIONS[idx]
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	_refresh_preview()
 	stage.sync_slime_dialog()
@@ -1281,6 +1337,7 @@ func _on_sprite_path_changed(text: String) -> void:
 	_update_sprite_controls()
 	_refresh_preview()
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1290,6 +1347,7 @@ func _on_sprite_variant_path_changed(text: String, key: String) -> void:
 		return
 	stage.characters[_selected][key] = text
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1299,6 +1357,7 @@ func _on_sprite_blink_toggled(pressed: bool) -> void:
 		return
 	stage.characters[_selected]["sprite_blink_on"] = pressed
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1308,6 +1367,7 @@ func _on_sprite_ouch_toggled(pressed: bool) -> void:
 		return
 	stage.characters[_selected]["sprite_ouch_on"] = pressed
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1317,6 +1377,7 @@ func _on_sprite_happy_toggled(pressed: bool) -> void:
 		return
 	stage.characters[_selected]["sprite_happy_on"] = pressed
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1360,6 +1421,7 @@ func _set_sprite_variant(key: String, path: String) -> void:
 		_update_sprite_controls()
 		_refresh_preview()
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1369,6 +1431,7 @@ func _on_color_changed(key: String, color: Color) -> void:
 		return
 	stage.characters[_selected][key] = color
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()
 	stage.sync_slime_dialog()
 
@@ -1400,4 +1463,5 @@ func _on_tags_toggled(pressed: bool) -> void:
 		return
 	stage.show_tags = pressed
 	stage.queue_redraw()
+	_refresh_character_preview()
 	stage.save_config()

@@ -581,7 +581,7 @@ func global_save_dir() -> String:
 	return dir
 
 
-func _global_save_file_name(raw_name: String) -> String:
+func _save_file_name(raw_name: String) -> String:
 	var file_name := raw_name.strip_edges()
 	for bad in ["/", "\\", ":", "*", "?", "\"", "<", ">", "|"]:
 		file_name = file_name.replace(bad, "")
@@ -606,6 +606,93 @@ func list_global_config_files() -> Array[String]:
 	return files
 
 
+func character_save_dir() -> String:
+	var dir := ProjectSettings.globalize_path(SAVES_ROOT).path_join(CHARACTER_SAVES_SUBDIR)
+	DirAccess.make_dir_recursive_absolute(dir)
+	return dir
+
+
+func list_character_schema_files() -> Array[String]:
+	var files: Array[String] = []
+	var dir_path := character_save_dir()
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return files
+	for f in dir.get_files():
+		if f.to_lower().ends_with(".json"):
+			files.append(f)
+	files.sort()
+	return files
+
+
+func _character_schema_data(index: int) -> Dictionary:
+	var data := _character_save_dict(characters[index])
+	data.erase("x")
+	data.erase("dir")
+	data.erase("phase")
+	return data
+
+
+func save_character_schema(raw_name: String, index: int) -> Dictionary:
+	var file_name := _save_file_name(raw_name)
+	if file_name == "":
+		return {"ok": false, "message": "Enter a file name."}
+	if index < 0 or index >= characters.size():
+		return {"ok": false, "message": "Select a character first."}
+	var path := character_save_dir().path_join(file_name)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return {"ok": false, "message": "Could not write saves/characters/%s." % file_name}
+	var out := {
+		"format": "slimeparty-character",
+		"version": 1,
+		"character": _character_schema_data(index),
+	}
+	f.store_string(JSON.stringify(out, "  "))
+	return {"ok": true, "file": file_name, "message": "Saved saves/characters/%s." % file_name}
+
+
+func load_character_schema(raw_name: String, index: int) -> Dictionary:
+	var file_name := _save_file_name(raw_name)
+	if file_name == "":
+		return {"ok": false, "message": "Enter a file name."}
+	if index < 0 or index >= characters.size():
+		return {"ok": false, "message": "Select a character first."}
+	var path := character_save_dir().path_join(file_name)
+	if not FileAccess.file_exists(path):
+		return {"ok": false, "message": "File not found: saves/characters/%s." % file_name}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {"ok": false, "message": "Could not read saves/characters/%s." % file_name}
+	var parsed = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {"ok": false, "message": "Could not read a character schema from %s." % file_name}
+	var data: Dictionary = parsed
+	if data.has("format") and str(data["format"]) != "slimeparty-character":
+		return {"ok": false, "message": "%s is not a Slime Party character schema." % file_name}
+	var schema_value = data.get("character", data)
+	if typeof(schema_value) != TYPE_DICTIONARY:
+		return {"ok": false, "message": "%s does not contain a character schema." % file_name}
+	var schema: Dictionary = schema_value
+	if not schema.has("name") and not schema.has("sprite"):
+		return {"ok": false, "message": "%s does not contain a character schema." % file_name}
+	var old: Dictionary = characters[index]
+	var c := _character_from_save_dict(schema, _stage_width())
+	# A schema is reusable: keep the selected character's placement/facing.
+	c["x"] = float(old.get("x", c["x"]))
+	c["dir"] = float(old.get("dir", c["dir"]))
+	c["phase"] = float(old.get("phase", c["phase"]))
+	if drag_index == index:
+		drag_index = -1
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	if slime_dialog != null and slime_dialog.visible:
+		_close_slime_dialog()
+	characters[index] = c
+	queue_redraw()
+	save_config()
+	return {"ok": true, "file": file_name, "message": "Loaded saves/characters/%s." % file_name}
+
+
 func _global_config_data() -> Dictionary:
 	var saved_characters: Array = []
 	for c in characters:
@@ -627,7 +714,7 @@ func _global_config_data() -> Dictionary:
 
 
 func save_global_config(raw_name: String) -> Dictionary:
-	var file_name := _global_save_file_name(raw_name)
+	var file_name := _save_file_name(raw_name)
 	if file_name == "":
 		return {"ok": false, "message": "Enter a file name."}
 	var path := global_save_dir().path_join(file_name)
@@ -639,7 +726,7 @@ func save_global_config(raw_name: String) -> Dictionary:
 
 
 func load_global_config(raw_name: String) -> Dictionary:
-	var file_name := _global_save_file_name(raw_name)
+	var file_name := _save_file_name(raw_name)
 	if file_name == "":
 		return {"ok": false, "message": "Enter a file name."}
 	var path := global_save_dir().path_join(file_name)

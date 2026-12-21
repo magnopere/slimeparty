@@ -66,6 +66,13 @@ var _hat_scale_label: Label
 var _accessory_scale_slider: HSlider
 var _accessory_scale_label: Label
 var _editor: VBoxContainer
+var _character_side: VBoxContainer
+var _char_edit_panel: VBoxContainer
+var _char_import_export_panel: VBoxContainer
+var _char_subtab_edit: Button
+var _char_subtab_import_export: Button
+var _character_export_name_edit: LineEdit
+var _character_export_file_list: ItemList
 var _color_buttons: Dictionary = {}
 var _bg_option: OptionButton
 var _bg_picker: ColorPickerButton
@@ -278,11 +285,49 @@ func _build() -> void:
 	remove_btn.pressed.connect(_on_remove)
 	list_btns.add_child(remove_btn)
 
+	_character_side = VBoxContainer.new()
+	_character_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_character_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_character_side.add_theme_constant_override("separation", 7)
+	content.add_child(_character_side)
+
+	var char_subtabs := HBoxContainer.new()
+	char_subtabs.add_theme_constant_override("separation", 4)
+	_character_side.add_child(char_subtabs)
+	var char_subtab_group := ButtonGroup.new()
+	_char_subtab_edit = Button.new()
+	_char_subtab_edit.text = "Edit"
+	_char_subtab_edit.toggle_mode = true
+	_char_subtab_edit.button_group = char_subtab_group
+	_char_subtab_edit.button_pressed = true
+	_char_subtab_edit.focus_mode = Control.FOCUS_NONE
+	_char_subtab_edit.custom_minimum_size.x = 100
+	_char_subtab_edit.toggled.connect(_on_character_tab_toggled.bind("edit"))
+	char_subtabs.add_child(_char_subtab_edit)
+	_char_subtab_import_export = Button.new()
+	_char_subtab_import_export.text = "Import/Export"
+	_char_subtab_import_export.toggle_mode = true
+	_char_subtab_import_export.button_group = char_subtab_group
+	_char_subtab_import_export.focus_mode = Control.FOCUS_NONE
+	_char_subtab_import_export.custom_minimum_size.x = 100
+	_char_subtab_import_export.toggled.connect(_on_character_tab_toggled.bind("import_export"))
+	char_subtabs.add_child(_char_subtab_import_export)
+
+	_char_edit_panel = VBoxContainer.new()
+	_char_edit_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_char_edit_panel.add_theme_constant_override("separation", 0)
+	_character_side.add_child(_char_edit_panel)
+	_char_import_export_panel = VBoxContainer.new()
+	_char_import_export_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_char_import_export_panel.visible = false
+	_char_import_export_panel.add_theme_constant_override("separation", 9)
+	_character_side.add_child(_char_import_export_panel)
+
 	_editor = VBoxContainer.new()
 	_editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_editor.add_theme_constant_override("separation", 9)
-	content.add_child(_editor)
+	_char_edit_panel.add_child(_editor)
 
 	# name
 	var name_row := HBoxContainer.new()
@@ -469,6 +514,48 @@ func _build() -> void:
 	for item in [["Body", "body"]]:
 		colors_row.add_child(_color_picker(item[0], item[1]))
 
+	# ---- character import/export panel ----
+	var char_export_heading := Label.new()
+	char_export_heading.text = "Character schema"
+	char_export_heading.add_theme_font_size_override("font_size", 20)
+	_char_import_export_panel.add_child(char_export_heading)
+
+	var char_export_description := Label.new()
+	char_export_description.text = "Save the selected character's setup as a reusable JSON schema in saves/characters, or load one onto them. Loading replaces their settings but keeps their current position."
+	char_export_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	char_export_description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_char_import_export_panel.add_child(char_export_description)
+
+	var char_export_name_row := HBoxContainer.new()
+	char_export_name_row.add_theme_constant_override("separation", 10)
+	_char_import_export_panel.add_child(char_export_name_row)
+	char_export_name_row.add_child(_label_with("File name", 84))
+	_character_export_name_edit = LineEdit.new()
+	_character_export_name_edit.text = "slimeparty_character"
+	_character_export_name_edit.placeholder_text = "slimeparty_character"
+	_character_export_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	char_export_name_row.add_child(_character_export_name_edit)
+
+	var char_export_buttons := HBoxContainer.new()
+	char_export_buttons.add_theme_constant_override("separation", 8)
+	_char_import_export_panel.add_child(char_export_buttons)
+	var char_export_save_btn := Button.new()
+	char_export_save_btn.text = "Save character schema"
+	char_export_save_btn.pressed.connect(_on_character_export_save_pressed)
+	char_export_buttons.add_child(char_export_save_btn)
+	var char_export_load_btn := Button.new()
+	char_export_load_btn.text = "Load character schema"
+	char_export_load_btn.pressed.connect(_on_character_export_load_pressed)
+	char_export_buttons.add_child(char_export_load_btn)
+
+	_char_import_export_panel.add_child(_label_with("Saved character schemas", 0))
+	_character_export_file_list = ItemList.new()
+	_character_export_file_list.custom_minimum_size.y = 160
+	_character_export_file_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_character_export_file_list.item_selected.connect(_on_character_export_file_selected)
+	_character_export_file_list.item_activated.connect(_on_character_export_file_activated)
+	_char_import_export_panel.add_child(_character_export_file_list)
+
 	# ---- speaking tab: sub-tabs ----
 	var subtabs := HBoxContainer.new()
 	subtabs.add_theme_constant_override("separation", 4)
@@ -582,7 +669,7 @@ func _build() -> void:
 	_import_export_tab.add_child(export_heading)
 
 	var export_description := Label.new()
-	export_description.text = "Save the current global settings and all character setups to a simple JSON file in saves/global, or load a saved one. Character-specific schema files will live in saves/characters later."
+	export_description.text = "Save the current global settings and all character setups to a simple JSON file in saves/global, or load a saved one. Character-specific schemas live in saves/characters."
 	export_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	export_description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_import_export_tab.add_child(export_description)
@@ -750,6 +837,58 @@ func _on_tab_toggled(pressed: bool, tab: String) -> void:
 		_load_lines()
 	elif tab == "import_export":
 		_refresh_export_files()
+	elif tab == "characters" and _char_import_export_panel.visible:
+		_refresh_character_files()
+
+
+func _on_character_tab_toggled(pressed: bool, tab: String) -> void:
+	if not pressed:
+		return
+	_char_edit_panel.visible = tab == "edit"
+	_char_import_export_panel.visible = tab == "import_export"
+	if tab == "import_export":
+		_refresh_character_files()
+
+
+func _refresh_character_files() -> void:
+	if stage == null or _character_export_file_list == null:
+		return
+	var current := _character_export_name_edit.text.strip_edges()
+	_character_export_file_list.clear()
+	for fname in stage.list_character_schema_files():
+		_character_export_file_list.add_item(fname)
+		if fname == current:
+			_character_export_file_list.select(_character_export_file_list.item_count - 1)
+
+
+func _on_character_export_file_selected(idx: int) -> void:
+	if _character_export_file_list == null or idx < 0 or idx >= _character_export_file_list.item_count:
+		return
+	_character_export_name_edit.text = _character_export_file_list.get_item_text(idx)
+
+
+func _on_character_export_file_activated(idx: int) -> void:
+	_on_character_export_file_selected(idx)
+	_on_character_export_load_pressed()
+
+
+func _on_character_export_save_pressed() -> void:
+	if stage == null:
+		return
+	var result: Dictionary = stage.save_character_schema(_character_export_name_edit.text, _selected)
+	_status.text = str(result.get("message", ""))
+	if bool(result.get("ok", false)):
+		_character_export_name_edit.text = str(result.get("file", _character_export_name_edit.text))
+		_refresh_character_files()
+
+
+func _on_character_export_load_pressed() -> void:
+	if stage == null:
+		return
+	var result: Dictionary = stage.load_character_schema(_character_export_name_edit.text, _selected)
+	if bool(result.get("ok", false)):
+		sync()
+	_status.text = str(result.get("message", ""))
 
 
 func _on_speaking_tab_toggled(pressed: bool, tab: String) -> void:
@@ -889,6 +1028,7 @@ func refresh_from_stage() -> void:
 
 func _load_editor() -> void:
 	var valid: bool = _selected >= 0 and _selected < stage.characters.size()
+	_character_side.visible = valid
 	_editor.visible = valid
 	if not valid:
 		_status.text = ""

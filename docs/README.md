@@ -60,11 +60,13 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 The **Slime Party Controls** window is a resizable Win95-style panel with four main tabs, plus a top bar for the background color/preset and the Name tags toggle.
 
 - **Global:** Name size, Ouch speed, and Name tag font. Name tag fonts are Sporty, ChiKareGo, or Symphony.
-- **Characters:** character list and the per-character editor described above.
+- **Characters:** character list on the left, with the selected character's options on the right split into sub-tabs:
+  - **Edit:** all of the per-character options described above (name, stats, hat, accessory, sprite paths/variants, attachment selector, scales, body color).
+  - **Import/Export:** save the selected character's setup as a reusable JSON schema in `saves/characters/`, or load a saved schema onto them. Loading replaces their settings but keeps their current position and facing.
 - **Speaking:** two sub-tabs:
   - **Lines:** the global voice-line list editor.
   - **Settings:** bubble scale, bubble time, and speech font.
-- **Import/Export:** save the current global settings and all character setups to a simple JSON file in `saves/global/`, or load a previously saved file. Saved global configs are listed in the tab; clicking a file fills in its name, and double-clicking it loads it. `saves/characters/` is created for future reusable character-specific schema files.
+- **Import/Export:** save the current global settings and all character setups to a simple JSON file in `saves/global/`, or load a previously saved file. Saved global configs are listed in the tab; clicking a file fills in its name, and double-clicking it loads it. Character-specific schemas are managed by the Characters → Import/Export subtab.
 
 The panel has a Hide (F1) button and can also be hidden with F1 from the stage.
 
@@ -93,10 +95,12 @@ Settings and character data are saved to `user://slimeparty_config.json` in the 
 
 Global settings can also be saved and loaded as simple JSON files in a `saves/` folder in the project directory:
 
-- `saves/global/` — global config files (Import/Export tab)
-- `saves/characters/` — reserved for reusable character-specific schema files later
+- `saves/global/` — full global snapshots (global Import/Export tab)
+- `saves/characters/` — reusable per-character schemas (Characters → Import/Export subtab)
 
 Global export files contain the background color, name tag settings, ouch speed, speech lines, bubble scale/time/font, name tag font, and every character setup (names, stats, colors, hats, accessories, attachment points/scales, sprite paths, and variants). Local save files under `saves/` are gitignored. Older global-only files still load their global settings but leave the current characters alone.
+
+Character schemas contain one character's editable setup — name, stats, body color, hat/accessory, attachment points/scales, and sprite paths/variants/toggles — without position data. Loading a schema onto the selected character replaces those settings and keeps the character where they are. Schema files use `"format": "slimeparty-character"` and a `character` object.
 
 ## Screenshots
 
@@ -115,6 +119,7 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | [09-slime-settings.png](screenshots/09-slime-settings.png) | The in-stage Slime settings dialog |
 | [10-about.png](screenshots/10-about.png) | The About splash |
 | [11-import-export.png](screenshots/11-import-export.png) | Control panel, Import/Export tab for global config files |
+| [12-character-import-export.png](screenshots/12-character-import-export.png) | Characters tab, Import/Export subtab for reusable character schemas |
 
 ![Control panel with custom sprite attachments](screenshots/05-control-panel-characters.png)
 

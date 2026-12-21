@@ -23,7 +23,7 @@ Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes �
 - **Name tags and speech** — configurable name tags, editable global speech lines, speech bubbles, and top-of-screen announcements. Characters occasionally chatter on their own, or when you click them.
 - **Physics toys** — balls and boxes with adjustable physics. Characters hop, bounce, squish, collide, get dragged around, and bounce off each other.
 - **Windows 95 controls** — a tabbed control panel for global, character, speaking, and import/export settings, plus a separate Conductor window for firing stage events.
-- **Config import/export** — save the global settings and all character setups as a simple JSON file under `saves/global`, list saved files, and load one back in.
+- **Config import/export** — save/load full global snapshots (including every character) under `saves/global`, and reusable per-character schemas under `saves/characters` from the Characters tab.
 - **Conductor events** — **Jump all**, **Test announcement**, and **Party mode** (colored spotlights, falling confetti, and temporary sunglasses for everyone).
 - **Chroma-key backgrounds** — green, blue, magenta, black, or a custom color, ready to key out in OBS or another recorder.
 

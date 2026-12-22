@@ -216,8 +216,9 @@ func _draw_character_texture(tex: Texture2D, rect: Rect2, origin: Vector2, xform
 	draw_set_transform(origin, 0.0, xform_scale)
 	if outline_size > 0.0 and outline_color.a > 0.0:
 		var ocol := Color(outline_color.r, outline_color.g, outline_color.b, outline_color.a * alpha)
+		var outline_tex: Texture2D = stage._silhouette_texture(tex) if stage != null else tex
 		for off in OUTLINE_OFFSETS:
-			draw_texture_rect(draw_tex, Rect2(rect.position + off * outline_size, rect.size), false, ocol)
+			draw_texture_rect(outline_tex, Rect2(rect.position + off * outline_size, rect.size), false, ocol)
 	draw_texture_rect(draw_tex, rect, false, Color(1.0, 1.0, 1.0, alpha))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -316,13 +317,18 @@ func _draw_ball(b: Dictionary, ground_y: float) -> void:
 
 func _draw_character(c: Dictionary, ground_y: float) -> float:
 	if stage._character_has_afterimages(c):
-		var spacing: float = stage._character_width(c) * stage.AFTERIMAGE_SPACING
-		var dir: float = float(c["dir"])
-		for i in range(stage.AFTERIMAGE_COUNT, 0, -1):
-			var sat: float = maxf(0.0, 1.0 - stage.AFTERIMAGE_SATURATION_STEP * float(i))
-			var alpha: float = maxf(0.0, 1.0 - stage.AFTERIMAGE_ALPHA_STEP * float(i))
+		var trail: Array = c.get("afterimages", [])
+		for ghost in trail:
+			var age: float = float(ghost.get("age", 0.0))
+			var t: float = clampf(age / stage.AFTERIMAGE_LIFETIME, 0.0, 1.0)
+			var alpha: float = stage.AFTERIMAGE_START_ALPHA * (1.0 - t)
+			if alpha <= 0.0:
+				continue
+			var sat: float = lerpf(1.0, stage.AFTERIMAGE_MIN_SATURATION, t)
 			_draw_character_body(c, ground_y, {
-				"x_offset": -dir * spacing * float(i),
+				"x_offset": float(ghost["x"]) - float(c["x"]),
+				"y_offset": float(ghost["y"]) - float(c["y"]),
+				"dir": float(ghost.get("dir", c["dir"])),
 				"alpha": alpha,
 				"saturation": sat,
 			})
@@ -335,7 +341,7 @@ func _draw_character(c: Dictionary, ground_y: float) -> float:
 
 func _draw_character_body(c: Dictionary, ground_y: float, style: Dictionary) -> float:
 	var s: float = stage._character_scale(c)
-	var dir: float = float(c["dir"])
+	var dir: float = float(style.get("dir", c["dir"]))
 	var x: float = float(c["x"]) + float(style.get("x_offset", 0.0))
 	var height: float = float(c["y"]) + float(style.get("y_offset", 0.0))
 	var sx := 1.0

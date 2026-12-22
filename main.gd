@@ -166,9 +166,10 @@ const BUFF_DEFINITIONS: Dictionary = {
 	},
 }
 const AFTERIMAGE_COUNT := 3
-const AFTERIMAGE_SPACING := 0.18
-const AFTERIMAGE_SATURATION_STEP := 0.30
-const AFTERIMAGE_ALPHA_STEP := 0.24
+const AFTERIMAGE_EMIT_INTERVAL := 0.075
+const AFTERIMAGE_LIFETIME := 0.30
+const AFTERIMAGE_START_ALPHA := 0.80
+const AFTERIMAGE_MIN_SATURATION := 0.15
 
 var rng := RandomNumberGenerator.new()
 var stage_view_mode := "windowed"
@@ -224,6 +225,7 @@ var _slime_textures: Dictionary = {}
 var _hat_textures: Dictionary = {}
 var _accessory_textures: Dictionary = {}
 var _desaturated_textures: Dictionary = {}
+var _silhouette_textures: Dictionary = {}
 var custom_hats: Array[Dictionary] = []
 var custom_accessories: Array[Dictionary] = []
 var overlay_events: Array[Dictionary] = []
@@ -709,6 +711,11 @@ func _new_character_dict(width: float) -> Dictionary:
 		"happy_delay": 0.0,
 		"say_timer": rng.randf_range(SPEECH_ROLL_MIN, SPEECH_ROLL_MAX),
 		"buffs": [],
+		"afterimages": [],
+		"afterimage_timer": 0.0,
+		"afterimage_anchor_x": 0.0,
+		"afterimage_anchor_y": 0.0,
+		"afterimage_anchor_valid": false,
 	}
 
 
@@ -1351,6 +1358,7 @@ func _process(delta: float) -> void:
 
 		if i == drag_index:
 			_update_slime_drag(c, delta)
+			_update_character_afterimages(c, delta)
 			continue
 
 		var support: float = _support_height_for(c)
@@ -1443,6 +1451,7 @@ func _process(delta: float) -> void:
 							c["happy_delay"] = 0.0
 					else:
 						_start_hop(c, left, right)
+		_update_character_afterimages(c, delta)
 	_update_balls(delta)
 	if _stage_grip != null:
 		_stage_grip.position = Vector2(get_viewport_rect().size) - _stage_grip.size
@@ -1624,6 +1633,43 @@ func _character_has_afterimages(c: Dictionary) -> bool:
 	return false
 
 
+func _update_character_afterimages(c: Dictionary, delta: float) -> void:
+	if not _character_has_afterimages(c):
+		if not c.get("afterimages", []).is_empty():
+			c["afterimages"] = []
+		c["afterimage_timer"] = 0.0
+		c["afterimage_anchor_valid"] = false
+		return
+	var trail: Array = c.get("afterimages", [])
+	for ghost in trail:
+		ghost["age"] = float(ghost.get("age", 0.0)) + delta
+	for i in range(trail.size() - 1, -1, -1):
+		if float(trail[i].get("age", 0.0)) >= AFTERIMAGE_LIFETIME:
+			trail.remove_at(i)
+	c["afterimages"] = trail
+	c["afterimage_timer"] = float(c.get("afterimage_timer", 0.0)) - delta
+	if float(c["afterimage_timer"]) > 0.0:
+		return
+	c["afterimage_timer"] = AFTERIMAGE_EMIT_INTERVAL
+	if bool(c.get("afterimage_anchor_valid", false)):
+		var dx: float = float(c["x"]) - float(c.get("afterimage_anchor_x", 0.0))
+		var dy: float = float(c["y"]) - float(c.get("afterimage_anchor_y", 0.0))
+		if dx * dx + dy * dy < 4.0:
+			return
+	trail.append({
+		"x": float(c["x"]),
+		"y": float(c["y"]),
+		"dir": float(c["dir"]),
+		"age": 0.0,
+	})
+	c["afterimage_anchor_x"] = float(c["x"])
+	c["afterimage_anchor_y"] = float(c["y"])
+	c["afterimage_anchor_valid"] = true
+	while trail.size() > AFTERIMAGE_COUNT:
+		trail.pop_front()
+	c["afterimages"] = trail
+
+
 func grant_buff(index: int, buff_id: String) -> bool:
 	if index < 0 or index >= characters.size():
 		return false
@@ -1654,6 +1700,11 @@ func grant_buff(index: int, buff_id: String) -> bool:
 	queue_redraw()
 	if stage_view != null:
 		stage_view.queue_redraw()
+	c["afterimages"] = []
+	c["afterimage_timer"] = 0.0
+	c["afterimage_anchor_x"] = float(c["x"])
+	c["afterimage_anchor_y"] = float(c["y"])
+	c["afterimage_anchor_valid"] = true
 	return true
 
 
@@ -3581,6 +3632,30 @@ func _desaturated_texture(tex: Texture2D, saturation: float) -> Texture2D:
 	return out
 
 
+func _silhouette_texture(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	var key := str(tex.get_instance_id())
+	if _silhouette_textures.has(key):
+		return _silhouette_textures[key]
+	var img := tex.get_image()
+	if img == null or img.is_empty():
+		return tex
+	if img.is_compressed():
+		if img.decompress() != OK:
+			return tex
+	img.convert(Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			var col: Color = img.get_pixel(x, y)
+			if col.a <= 0.0:
+				continue
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, col.a))
+	var out := ImageTexture.create_from_image(img)
+	_silhouette_textures[key] = out
+	return out
+
+
 func _slime_pixel_size(s: float) -> float:
 	return maxf(3.0, round(SLIME_PIXEL * s))
 
@@ -3826,6 +3901,7 @@ func _invalidate_cosmetic_textures() -> void:
 	_hat_textures.clear()
 	_accessory_textures.clear()
 	_desaturated_textures.clear()
+	_silhouette_textures.clear()
 
 
 func _cosmetic_slug(text: String) -> String:

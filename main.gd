@@ -161,6 +161,7 @@ const BUFF_DEFINITIONS: Dictionary = {
 		"scale_multiplier": 3.0,
 		"speed_multiplier": 2.0,
 		"jump_multiplier": 2.0,
+		"duration": 60.0,
 		"outline_color": Color("ffd700"),
 		"afterimages": true,
 	},
@@ -714,6 +715,7 @@ func _new_character_dict(width: float) -> Dictionary:
 		"happy_delay": 0.0,
 		"say_timer": rng.randf_range(SPEECH_ROLL_MIN, SPEECH_ROLL_MAX),
 		"buffs": [],
+		"buff_timers": {},
 		"afterimages": [],
 		"afterimage_timer": 0.0,
 		"afterimage_anchor_x": 0.0,
@@ -1335,6 +1337,7 @@ func _process(delta: float) -> void:
 	var ground_y := _ground_y()
 	for i in characters.size():
 		var c: Dictionary = characters[i]
+		_update_character_buffs(i, c, delta)
 		var half_w: float = _character_width(c) * 0.5 + 6.0
 		var left := half_w
 		var right := width - half_w
@@ -1599,6 +1602,29 @@ func character_has_buff(c: Dictionary, buff_id: String) -> bool:
 	return character_buff_ids(c).has(buff_id)
 
 
+func character_buff_timers(c: Dictionary) -> Dictionary:
+	var timers = c.get("buff_timers", {})
+	if typeof(timers) != TYPE_DICTIONARY:
+		timers = {}
+		c["buff_timers"] = timers
+	return timers
+
+
+func _update_character_buffs(index: int, c: Dictionary, delta: float) -> void:
+	var timers: Dictionary = character_buff_timers(c)
+	if timers.is_empty():
+		return
+	var expired: Array[String] = []
+	for id in timers.keys():
+		var left: float = float(timers[id]) - delta
+		if left <= 0.0:
+			expired.append(str(id))
+		else:
+			timers[id] = left
+	for id in expired:
+		remove_buff(index, id)
+
+
 func _buff_multiplier(c: Dictionary, key: String) -> float:
 	var mult := 1.0
 	for id in character_buff_ids(c):
@@ -1686,6 +1712,12 @@ func grant_buff(index: int, buff_id: String) -> bool:
 	if buffs.size() >= MAX_BUFF_SLOTS:
 		return false
 	buffs.append(buff_id)
+	var timers: Dictionary = character_buff_timers(c)
+	var duration: float = maxf(0.0, float(def.get("duration", 0.0)))
+	if duration > 0.0:
+		timers[buff_id] = duration
+	else:
+		timers.erase(buff_id)
 	# Keep the enlarged character within the stage bounds.
 	var half_w: float = _character_width(c) * 0.5 + 6.0
 	var right: float = _stage_width() - half_w
@@ -1714,7 +1746,9 @@ func grant_buff(index: int, buff_id: String) -> bool:
 func remove_buff(index: int, buff_id: String) -> bool:
 	if index < 0 or index >= characters.size():
 		return false
-	var buffs: Array = character_buff_ids(characters[index])
+	var c: Dictionary = characters[index]
+	character_buff_timers(c).erase(buff_id)
+	var buffs: Array = character_buff_ids(c)
 	var at: int = buffs.find(buff_id)
 	if at < 0:
 		return false

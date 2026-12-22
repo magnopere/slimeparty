@@ -2,6 +2,15 @@
 
 Version numbers usually increase by 0.1 when a day's changes are pushed to GitHub; quick follow-up batches may use an intermediate number.
 
+## 0.5 — 2026-12-22
+
+- Added direct Linux stream output over PipeWire: a transparent stage-only source for OBS, with stream settings in the new Output tab.
+- Added the Cosmetics tab: hats and accessories lists, preview, and import of custom images.
+- Added the superpowered buff: bigger, faster, gold outline, afterimages, repelling impulse field, name-tag icon, and a flash when 10 seconds remain.
+- Added reusable radial impulse fields that push characters, balls, and boxes.
+- Character previews now mirror the character's live expression.
+- Added the `run.sh` launcher.
+
 ## 0.42 — 2026-12-21
 
 - Added the Background tab: solid colors, animated sky/space environments, and custom images with centered fill or stretch.

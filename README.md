@@ -23,10 +23,10 @@ Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes �
 - **Slimes and custom sprites** — procedural pixel slimes with adjustable name, speed, jump, scale, and body color, plus custom character sprites with optional blink, ouch, and happy variants.
 - **Hats and accessories** — Santa hats, Golden crowns, Ghastly Gibuses, and sunglasses, plus custom hat and accessory images from the **Cosmetics** tab. Custom sprites get a drag-to-place attachment editor with separate hat and accessory scale controls.
 - **Name tags and speech** — configurable name tags, editable global speech lines, speech bubbles, and top-of-screen announcements. Characters occasionally chatter on their own, or when you click them.
-- **Physics toys** — balls and boxes with adjustable physics. Characters hop, bounce, squish, collide, get dragged around, and bounce off each other.
+- **Buffs and physics toys** — balls and boxes with adjustable physics. Characters hop, bounce, squish, collide, get dragged around, and bounce off each other. The **superpowered** buff makes a character huge, fast, and magnetic, pushing nearby characters, balls, and boxes away with an impulse field.
 - **Windows 95 controls** — a tabbed control panel (hidden at startup; open with F1 or the stage menu) for global, background, character, cosmetics, speaking, interface, output, and import/export settings, with a scrollable character list and a live square character preview, plus a separate Conductor window for firing stage events. The Interface tab switches the stage between windowed, full screen, and borderless window full screen, and lets you set the window size when windowed. Both the control panel and conductor can also be opened in-stage from the context menu for full-screen use.
 - **Config import/export** — save/load full global snapshots (including every character) under `saves/global`, and reusable per-character schemas under `saves/characters` from the Characters tab.
-- **Conductor events** — **Jump all**, **Test announcement**, and **Party mode** (colored spotlights, falling confetti, and temporary sunglasses for everyone).
+- **Conductor events** — **Jump all**, **Test announcement**, **Give superpowered**, and **Party mode** (colored spotlights, falling confetti, and temporary sunglasses for everyone).
 - **Backgrounds** — solid chroma-key colors (green, blue, magenta, black, or custom), animated environments (drifting clouds, twinkling stars), or a custom image with centered fill or stretch scaling.
 - **Direct stream output (Linux)** — publishes the stage as a transparent video source over PipeWire for OBS, using OBS's built-in **Video Capture Device (PipeWire)** source. The background, control panel, conductor, dialogs, and other UI are left out of the stream; slimes, boxes, balls, speech, name tags, announcements, and party effects are included. The stream size follows the stage window, and OBS keeps the format selected for its PipeWire source while attached. The stream can be capped at 30 or 60 FPS.
 - **Default startup config** — ships as `saves/global/default.json`: Slimey, a red slime in sunglasses, on the animated Sky with clouds background. First launch loads it; after that Slime Party remembers your own saved config. The default also appears in the Import/Export list as `default.json`.
@@ -65,4 +65,4 @@ Version history is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-**Version 0.42** · 2026 custom.fish · Not released yet — alpha source only
+**Version 0.5** · 2026 custom.fish · Not released yet — alpha source only

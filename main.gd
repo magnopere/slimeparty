@@ -159,6 +159,9 @@ const PHYSICS_LAYER_BOXES := 4
 const PHYSICS_LAYER_ALL := 7
 const IMPULSE_MAX_SPEED := 1600.0
 const BOX_IMPULSE_DAMPING := 3.0
+const BUFF_WARNING_TIME := 10.0
+const BUFF_FLASH_HZ := 3.0
+const BUFF_FLASH_MIN_ALPHA := 0.2
 const MAX_BUFF_SLOTS := 4
 const BUFF_SUPERPOWERED := "superpowered"
 const BUFF_DEFINITIONS: Dictionary = {
@@ -231,6 +234,7 @@ var about_dialog: PanelContainer
 var welcome_dialog: PanelContainer
 var party_mode_active := false
 var party_time := 0.0
+var visual_time := 0.0
 var party_confetti: Array[Dictionary] = []
 var party_confetti_acc := 0.0
 var impulse_fields: Array[Dictionary] = []
@@ -1355,6 +1359,7 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	visual_time += delta
 	if background_mode == "animated":
 		_ensure_environment()
 		if _environment != null:
@@ -1731,6 +1736,17 @@ func _buff_icon_texture(buff_id: String) -> Texture2D:
 	var tex := ImageTexture.create_from_image(img)
 	_buff_icon_textures[icon_id] = tex
 	return tex
+
+
+func _buff_icon_alpha(c: Dictionary, buff_id: String) -> float:
+	var timers: Dictionary = character_buff_timers(c)
+	if not timers.has(buff_id):
+		return 1.0
+	var left: float = float(timers[buff_id])
+	if left > BUFF_WARNING_TIME:
+		return 1.0
+	var wave: float = sin(visual_time * TAU * BUFF_FLASH_HZ)
+	return 1.0 if wave >= 0.0 else BUFF_FLASH_MIN_ALPHA
 
 
 func spawn_impulse_field(center: Vector2, radius: float, power: float, duration: float, layers: int = PHYSICS_LAYER_ALL, opts: Dictionary = {}) -> Dictionary:

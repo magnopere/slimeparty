@@ -34,7 +34,7 @@ Characters are simulated rather than animated by hand: they hop around, settle, 
 Each character is configured independently:
 
 - Name and optional name tag
-- Active buffs show a small icon to the right of the character's name on the name tag; multiple buffs appear as a row of icons
+- Active buffs show a small icon to the right of the character's name on the name tag; multiple buffs appear as a row of icons, and an icon flashes during the last 10 seconds of its buff
 - Move speed, jump strength, and scale
 - Body color (procedural slimes)
 - Hat: Santa hat, Golden crown, or Ghastly Gibus, plus any custom hats added in Cosmetics

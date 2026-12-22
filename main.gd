@@ -474,6 +474,7 @@ func _create_stage_view() -> void:
 	stage_container.stretch = true
 	stage_container.stretch_shrink = 1
 	stage_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	stage_container.position = Vector2.ZERO
 	stage_container.size = get_viewport_rect().size
 	add_child(stage_container)
@@ -484,10 +485,12 @@ func _create_stage_view() -> void:
 	stage_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	stage_viewport.disable_3d = true
 	stage_viewport.handle_input_locally = false
+	stage_viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	stage_container.add_child(stage_viewport)
 
 	stage_view = StageViewScript.new()
 	stage_view.name = "StageView"
+	stage_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	stage_view.stage = self
 	stage_viewport.add_child(stage_view)
 

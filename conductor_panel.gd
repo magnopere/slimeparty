@@ -95,6 +95,19 @@ func _build() -> void:
 	_party_btn.toggled.connect(_on_party_toggled)
 	root.add_child(_party_btn)
 
+	var buff_heading := Label.new()
+	buff_heading.text = "Buffs"
+	buff_heading.add_theme_font_size_override("font_size", 22)
+	root.add_child(buff_heading)
+
+	var superpowered_btn := Button.new()
+	superpowered_btn.text = "Give superpowered"
+	superpowered_btn.custom_minimum_size.y = 36
+	superpowered_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	superpowered_btn.tooltip_text = "Give a random character the superpowered buff."
+	superpowered_btn.pressed.connect(_on_give_superpowered)
+	root.add_child(superpowered_btn)
+
 	var footer_margin := MarginContainer.new()
 	footer_margin.add_theme_constant_override("margin_left", 10)
 	footer_margin.add_theme_constant_override("margin_top", 0)
@@ -142,6 +155,12 @@ func _on_party_toggled(pressed: bool) -> void:
 	if stage == null or _loading:
 		return
 	stage.set_party_mode(pressed)
+
+
+func _on_give_superpowered() -> void:
+	if stage == null or _loading:
+		return
+	stage.trigger_random_buff()
 
 
 func _on_hide() -> void:

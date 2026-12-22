@@ -5,6 +5,10 @@ extends Node2D
 # both displayed in the window and published as the stream output.
 
 var stage
+const OUTLINE_OFFSETS: Array[Vector2] = [
+	Vector2(-1.0, 0.0), Vector2(1.0, 0.0), Vector2(0.0, -1.0), Vector2(0.0, 1.0),
+	Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(-1.0, 1.0), Vector2(1.0, 1.0),
+]
 
 
 func _draw() -> void:
@@ -19,7 +23,7 @@ func _draw() -> void:
 	var sorted_indices: Array[int] = []
 	for i in stage.characters.size():
 		sorted_indices.append(i)
-	sorted_indices.sort_custom(func(a, b): return float(stage.characters[a]["scale"]) < float(stage.characters[b]["scale"]))
+	sorted_indices.sort_custom(func(a, b): return stage._character_scale(stage.characters[a]) < stage._character_scale(stage.characters[b]))
 	for i in sorted_indices:
 		_draw_shadow(stage.characters[i], ground_y)
 	for b in stage.balls:
@@ -197,7 +201,28 @@ func _draw_overlays(tops_by_index: Array[float]) -> void:
 # ---------------------------------------------------------------------------
 
 
-func _draw_hat(kind: String, center_x: float, slime_top: float, s: float, dir: float, sx: float, sy: float) -> float:
+func _draw_character_texture(tex: Texture2D, rect: Rect2, origin: Vector2, xform_scale: Vector2, style: Dictionary) -> void:
+	if tex == null:
+		return
+	var alpha: float = float(style.get("alpha", 1.0))
+	var saturation: float = float(style.get("saturation", 1.0))
+	var outline_color: Color = style.get("outline", Color(0.0, 0.0, 0.0, 0.0))
+	var outline_size: float = float(style.get("outline_size", 0.0))
+	var draw_tex: Texture2D = tex
+	if saturation < 0.999 and stage != null:
+		draw_tex = stage._desaturated_texture(tex, saturation)
+	if alpha <= 0.0:
+		return
+	draw_set_transform(origin, 0.0, xform_scale)
+	if outline_size > 0.0 and outline_color.a > 0.0:
+		var ocol := Color(outline_color.r, outline_color.g, outline_color.b, outline_color.a * alpha)
+		for off in OUTLINE_OFFSETS:
+			draw_texture_rect(draw_tex, Rect2(rect.position + off * outline_size, rect.size), false, ocol)
+	draw_texture_rect(draw_tex, rect, false, Color(1.0, 1.0, 1.0, alpha))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_hat(kind: String, center_x: float, slime_top: float, s: float, dir: float, sx: float, sy: float, style: Dictionary = {}) -> float:
 	var tex: Texture2D = stage._hat_texture(kind)
 	if tex == null:
 		return slime_top
@@ -211,13 +236,11 @@ func _draw_hat(kind: String, center_x: float, slime_top: float, s: float, dir: f
 	var anchor_y: float = slime_top + drop * px * sy
 	var w: float = tex.get_width() * px * sx * fit
 	var h: float = tex.get_height() * px * sy * fit
-	draw_set_transform(Vector2(center_x, anchor_y), 0.0, Vector2(dir, 1.0))
-	draw_texture_rect(tex, Rect2(-w * 0.5, -h, w, h), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_character_texture(tex, Rect2(-w * 0.5, -h, w, h), Vector2(center_x, anchor_y), Vector2(dir, 1.0), style)
 	return anchor_y - h
 
 
-func _draw_accessory(kind: String, center_x: float, foot_y: float, s: float, dir: float, sx: float, sy: float) -> void:
+func _draw_accessory(kind: String, center_x: float, foot_y: float, s: float, dir: float, sx: float, sy: float, style: Dictionary = {}) -> void:
 	var tex: Texture2D = stage._accessory_texture(kind)
 	if tex == null:
 		return
@@ -227,12 +250,10 @@ func _draw_accessory(kind: String, center_x: float, foot_y: float, s: float, dir
 	var h: float = tex.get_height() * px * sy * fit
 	var slime_h: float = stage.SLIME_H * px
 	var top_offset: float = -slime_h * sy + 4.0 * px * sy
-	draw_set_transform(Vector2(center_x, foot_y), 0.0, Vector2(dir, 1.0))
-	draw_texture_rect(tex, Rect2(-w * 0.5, top_offset, w, h), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_character_texture(tex, Rect2(-w * 0.5, top_offset, w, h), Vector2(center_x, foot_y), Vector2(dir, 1.0), style)
 
 
-func _draw_hat_at(kind: String, anchor_x: float, anchor_y: float, s: float, dir: float, sx: float, sy: float, size_scale: float = 1.0) -> float:
+func _draw_hat_at(kind: String, anchor_x: float, anchor_y: float, s: float, dir: float, sx: float, sy: float, size_scale: float = 1.0, style: Dictionary = {}) -> float:
 	var tex: Texture2D = stage._hat_texture(kind)
 	if tex == null:
 		return anchor_y
@@ -240,13 +261,11 @@ func _draw_hat_at(kind: String, anchor_x: float, anchor_y: float, s: float, dir:
 	var px: float = stage._slime_pixel_size(s)
 	var w: float = tex.get_width() * px * sx * size_scale * fit
 	var h: float = tex.get_height() * px * sy * size_scale * fit
-	draw_set_transform(Vector2(anchor_x, anchor_y), 0.0, Vector2(dir, 1.0))
-	draw_texture_rect(tex, Rect2(-w * 0.5, -h, w, h), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_character_texture(tex, Rect2(-w * 0.5, -h, w, h), Vector2(anchor_x, anchor_y), Vector2(dir, 1.0), style)
 	return anchor_y - h
 
 
-func _draw_accessory_at(kind: String, anchor_x: float, anchor_y: float, s: float, dir: float, sx: float, sy: float, size_scale: float = 1.0) -> void:
+func _draw_accessory_at(kind: String, anchor_x: float, anchor_y: float, s: float, dir: float, sx: float, sy: float, size_scale: float = 1.0, style: Dictionary = {}) -> void:
 	var tex: Texture2D = stage._accessory_texture(kind)
 	if tex == null:
 		return
@@ -254,9 +273,7 @@ func _draw_accessory_at(kind: String, anchor_x: float, anchor_y: float, s: float
 	var px: float = stage._slime_pixel_size(s)
 	var w: float = tex.get_width() * px * sx * size_scale * fit
 	var h: float = tex.get_height() * px * sy * size_scale * fit
-	draw_set_transform(Vector2(anchor_x, anchor_y), 0.0, Vector2(dir, 1.0))
-	draw_texture_rect(tex, Rect2(-w * 0.5, -h * 0.5, w, h), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_character_texture(tex, Rect2(-w * 0.5, -h * 0.5, w, h), Vector2(anchor_x, anchor_y), Vector2(dir, 1.0), style)
 
 
 func _draw_shadow(c: Dictionary, ground_y: float) -> void:
@@ -298,10 +315,29 @@ func _draw_ball(b: Dictionary, ground_y: float) -> void:
 
 
 func _draw_character(c: Dictionary, ground_y: float) -> float:
-	var s: float = float(c["scale"])
+	if stage._character_has_afterimages(c):
+		var spacing: float = stage._character_width(c) * stage.AFTERIMAGE_SPACING
+		var dir: float = float(c["dir"])
+		for i in range(stage.AFTERIMAGE_COUNT, 0, -1):
+			var sat: float = maxf(0.0, 1.0 - stage.AFTERIMAGE_SATURATION_STEP * float(i))
+			var alpha: float = maxf(0.0, 1.0 - stage.AFTERIMAGE_ALPHA_STEP * float(i))
+			_draw_character_body(c, ground_y, {
+				"x_offset": -dir * spacing * float(i),
+				"alpha": alpha,
+				"saturation": sat,
+			})
+	var outline: Color = stage._character_outline_color(c)
+	return _draw_character_body(c, ground_y, {
+		"outline": outline,
+		"outline_size": maxf(2.0, 2.0 * stage._character_scale(c)) if outline.a > 0.0 else 0.0,
+	})
+
+
+func _draw_character_body(c: Dictionary, ground_y: float, style: Dictionary) -> float:
+	var s: float = stage._character_scale(c)
 	var dir: float = float(c["dir"])
-	var x: float = float(c["x"])
-	var height: float = float(c["y"])
+	var x: float = float(c["x"]) + float(style.get("x_offset", 0.0))
+	var height: float = float(c["y"]) + float(style.get("y_offset", 0.0))
 	var sx := 1.0
 	var sy := 1.0
 	var squash_t: float = clampf(float(c["squash"]) / stage.SQUASH_TIME, 0.0, 1.0)
@@ -333,20 +369,18 @@ func _draw_character(c: Dictionary, ground_y: float) -> float:
 				tex = blink_tex
 		var h: float = 112.0 * s
 		var w: float = h * float(tex.get_width()) / float(tex.get_height())
-		draw_set_transform(Vector2(x, ground_y - height), 0.0, Vector2(dir, 1.0))
-		draw_texture_rect(tex, Rect2(-w * 0.5 * sx, -h * sy, w * sx, h * sy), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_draw_character_texture(tex, Rect2(-w * 0.5 * sx, -h * sy, w * sx, h * sy), Vector2(x, ground_y - height), Vector2(dir, 1.0), style)
 		top_y = ground_y - height - h * sy
 		var accessory_kind: String = "sunglasses" if stage.party_mode_active else str(c.get("accessory", ""))
 		if accessory_kind != "":
 			var ax: float = x + dir * (float(c.get("accessory_x", 0.5)) - 0.5) * w * sx
 			var ay: float = top_y + float(c.get("accessory_y", 0.42)) * h * sy
-			_draw_accessory_at(accessory_kind, ax, ay, s, dir, sx, sy, float(c.get("accessory_scale", 1.0)))
+			_draw_accessory_at(accessory_kind, ax, ay, s, dir, sx, sy, float(c.get("accessory_scale", 1.0)), style)
 		var hat_kind: String = str(c.get("hat", ""))
 		if hat_kind != "":
 			var hx: float = x + dir * (float(c.get("hat_x", 0.5)) - 0.5) * w * sx
 			var hy: float = top_y + float(c.get("hat_y", 0.12)) * h * sy
-			top_y = minf(top_y, _draw_hat_at(hat_kind, hx, hy, s, dir, sx, sy, float(c.get("hat_scale", 1.0))))
+			top_y = minf(top_y, _draw_hat_at(hat_kind, hx, hy, s, dir, sx, sy, float(c.get("hat_scale", 1.0)), style))
 	else:
 		var px: float = stage._slime_pixel_size(s)
 		var w: float = stage.SLIME_W * px
@@ -355,16 +389,14 @@ func _draw_character(c: Dictionary, ground_y: float) -> float:
 		var happy: bool = float(c["happy_left"]) > 0.0 and not ouch
 		var blink: bool = float(c["blink_left"]) > 0.0 and not ouch and not happy
 		var slime_tex: Texture2D = stage._slime_texture(c["body"], blink, ouch, happy)
-		draw_set_transform(Vector2(x, ground_y - height), 0.0, Vector2(dir, 1.0))
-		draw_texture_rect(slime_tex, Rect2(-w * 0.5 * sx, -h * sy, w * sx, h * sy), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_draw_character_texture(slime_tex, Rect2(-w * 0.5 * sx, -h * sy, w * sx, h * sy), Vector2(x, ground_y - height), Vector2(dir, 1.0), style)
 		top_y = ground_y - height - h * sy
 		var accessory_kind: String = "sunglasses" if stage.party_mode_active else str(c.get("accessory", ""))
 		if accessory_kind != "":
-			_draw_accessory(accessory_kind, x, ground_y - height, s, dir, sx, sy)
+			_draw_accessory(accessory_kind, x, ground_y - height, s, dir, sx, sy, style)
 		var hat_kind: String = str(c.get("hat", ""))
 		if hat_kind != "":
-			top_y = minf(top_y, _draw_hat(hat_kind, x, top_y, s, dir, sx, sy))
+			top_y = minf(top_y, _draw_hat(hat_kind, x, top_y, s, dir, sx, sy, style))
 	return top_y
 
 

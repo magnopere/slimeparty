@@ -153,6 +153,22 @@ const PARTY_CONFETTI_RATE := 28.0
 const BALL_COLORS: Array[Color] = [
 	Color("ff6b6b"), Color("ffd166"), Color("4dabf7"), Color("b197fc"), Color("ff922b"),
 ]
+const MAX_BUFF_SLOTS := 4
+const BUFF_SUPERPOWERED := "superpowered"
+const BUFF_DEFINITIONS: Dictionary = {
+	"superpowered": {
+		"name": "superpowered",
+		"scale_multiplier": 6.0,
+		"speed_multiplier": 2.0,
+		"jump_multiplier": 2.0,
+		"outline_color": Color("ffd700"),
+		"afterimages": true,
+	},
+}
+const AFTERIMAGE_COUNT := 3
+const AFTERIMAGE_SPACING := 0.18
+const AFTERIMAGE_SATURATION_STEP := 0.30
+const AFTERIMAGE_ALPHA_STEP := 0.24
 
 var rng := RandomNumberGenerator.new()
 var stage_view_mode := "windowed"
@@ -207,6 +223,7 @@ var _textures: Dictionary = {}
 var _slime_textures: Dictionary = {}
 var _hat_textures: Dictionary = {}
 var _accessory_textures: Dictionary = {}
+var _desaturated_textures: Dictionary = {}
 var custom_hats: Array[Dictionary] = []
 var custom_accessories: Array[Dictionary] = []
 var overlay_events: Array[Dictionary] = []
@@ -691,6 +708,7 @@ func _new_character_dict(width: float) -> Dictionary:
 		"idle_timer": 0.0,
 		"happy_delay": 0.0,
 		"say_timer": rng.randf_range(SPEECH_ROLL_MIN, SPEECH_ROLL_MAX),
+		"buffs": [],
 	}
 
 
@@ -1553,8 +1571,131 @@ func trigger_test_announcement() -> void:
 	_sync_conductor_panels()
 
 
+func buff_definition(buff_id: String) -> Dictionary:
+	return BUFF_DEFINITIONS.get(buff_id, {})
+
+
+func character_buff_ids(c: Dictionary) -> Array:
+	var ids = c.get("buffs", [])
+	if typeof(ids) != TYPE_ARRAY:
+		ids = []
+		c["buffs"] = ids
+	return ids
+
+
+func character_has_buff(c: Dictionary, buff_id: String) -> bool:
+	return character_buff_ids(c).has(buff_id)
+
+
+func _buff_multiplier(c: Dictionary, key: String) -> float:
+	var mult := 1.0
+	for id in character_buff_ids(c):
+		var def: Dictionary = buff_definition(str(id))
+		mult *= float(def.get(key, 1.0))
+	return mult
+
+
+func _character_scale(c: Dictionary) -> float:
+	return float(c["scale"]) * _buff_multiplier(c, "scale_multiplier")
+
+
+func _character_speed_multiplier(c: Dictionary) -> float:
+	return _buff_multiplier(c, "speed_multiplier")
+
+
+func _character_jump_multiplier(c: Dictionary) -> float:
+	return _buff_multiplier(c, "jump_multiplier")
+
+
+func _character_outline_color(c: Dictionary) -> Color:
+	for id in character_buff_ids(c):
+		var def: Dictionary = buff_definition(str(id))
+		var col = def.get("outline_color", null)
+		if col is Color and (col as Color).a > 0.0:
+			return col
+	return Color(0.0, 0.0, 0.0, 0.0)
+
+
+func _character_has_afterimages(c: Dictionary) -> bool:
+	for id in character_buff_ids(c):
+		var def: Dictionary = buff_definition(str(id))
+		if bool(def.get("afterimages", false)):
+			return true
+	return false
+
+
+func grant_buff(index: int, buff_id: String) -> bool:
+	if index < 0 or index >= characters.size():
+		return false
+	var def: Dictionary = buff_definition(buff_id)
+	if def.is_empty():
+		return false
+	var c: Dictionary = characters[index]
+	var buffs: Array = character_buff_ids(c)
+	if buffs.has(buff_id):
+		return false
+	if buffs.size() >= MAX_BUFF_SLOTS:
+		return false
+	buffs.append(buff_id)
+	# Keep the enlarged character within the stage bounds.
+	var half_w: float = _character_width(c) * 0.5 + 6.0
+	var right: float = _stage_width() - half_w
+	if right < half_w:
+		c["x"] = _stage_width() * 0.5
+	else:
+		c["x"] = clampf(float(c["x"]), half_w, right)
+	var who := str(c.get("name", "")).strip_edges()
+	if who == "":
+		who = "A character"
+	var message := "%s is now %s!" % [who, str(def.get("name", buff_id))]
+	conductor_status = message
+	announce(message)
+	_sync_conductor_panels()
+	queue_redraw()
+	if stage_view != null:
+		stage_view.queue_redraw()
+	return true
+
+
+func remove_buff(index: int, buff_id: String) -> bool:
+	if index < 0 or index >= characters.size():
+		return false
+	var buffs: Array = character_buff_ids(characters[index])
+	var at: int = buffs.find(buff_id)
+	if at < 0:
+		return false
+	buffs.remove_at(at)
+	queue_redraw()
+	if stage_view != null:
+		stage_view.queue_redraw()
+	return true
+
+
+func trigger_random_buff() -> void:
+	if characters.is_empty():
+		conductor_status = "No characters to buff."
+		_sync_conductor_panels()
+		return
+	var candidates: Array[int] = []
+	for i in characters.size():
+		var c: Dictionary = characters[i]
+		if character_has_buff(c, BUFF_SUPERPOWERED):
+			continue
+		if character_buff_ids(c).size() >= MAX_BUFF_SLOTS:
+			continue
+		candidates.append(i)
+	if candidates.is_empty():
+		conductor_status = "Everyone is already superpowered."
+		_sync_conductor_panels()
+		return
+	var idx: int = candidates[rng.randi() % candidates.size()]
+	if not grant_buff(idx, BUFF_SUPERPOWERED):
+		conductor_status = "Could not apply superpowered."
+		_sync_conductor_panels()
+
+
 func _start_hop(c: Dictionary, left: float, right: float) -> void:
-	var speed_mul: float = float(c["speed"]) / 100.0
+	var speed_mul: float = float(c["speed"]) / 100.0 * _character_speed_multiplier(c)
 	var jump_mul: float = float(c["jump"]) / 100.0
 	var dir: float = float(c["dir"])
 	if rng.randf() < 0.38:
@@ -1565,7 +1706,7 @@ func _start_hop(c: Dictionary, left: float, right: float) -> void:
 		dir = -1.0
 	c["dir"] = dir
 	c["vx"] = dir * rng.randf_range(55.0, 125.0) * speed_mul * rng.randf_range(0.55, 1.25)
-	c["vy"] = rng.randf_range(340.0, 520.0) * sqrt(jump_mul) * rng.randf_range(0.85, 1.15)
+	c["vy"] = rng.randf_range(340.0, 520.0) * sqrt(jump_mul) * rng.randf_range(0.85, 1.15) * _character_jump_multiplier(c)
 	c["y"] = _support_height_for(c) + 0.01
 	c["hop_timer"] = 0.0
 	notify_environment("character_jump", {"character": c})
@@ -1584,7 +1725,7 @@ func _slime_at(pos: Vector2) -> int:
 	var order: Array[int] = []
 	for i in characters.size():
 		order.append(i)
-	order.sort_custom(func(a, b): return float(characters[a]["scale"]) < float(characters[b]["scale"]))
+	order.sort_custom(func(a, b): return _character_scale(characters[a]) < _character_scale(characters[b]))
 	for k in range(order.size() - 1, -1, -1):
 		var i: int = order[k]
 		var c: Dictionary = characters[i]
@@ -3412,6 +3553,34 @@ func texture_for(path: String) -> Texture2D:
 	return tex
 
 
+func _desaturated_texture(tex: Texture2D, saturation: float) -> Texture2D:
+	if tex == null:
+		return null
+	var sat: float = clampf(saturation, 0.0, 1.0)
+	if sat >= 0.999:
+		return tex
+	var key := "%s|%.3f" % [str(tex.get_instance_id()), sat]
+	if _desaturated_textures.has(key):
+		return _desaturated_textures[key]
+	var img := tex.get_image()
+	if img == null or img.is_empty():
+		return tex
+	if img.is_compressed():
+		if img.decompress() != OK:
+			return tex
+	img.convert(Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			var col: Color = img.get_pixel(x, y)
+			if col.a <= 0.0:
+				continue
+			var gray: float = col.r * 0.299 + col.g * 0.587 + col.b * 0.114
+			img.set_pixel(x, y, Color(lerpf(gray, col.r, sat), lerpf(gray, col.g, sat), lerpf(gray, col.b, sat), col.a))
+	var out := ImageTexture.create_from_image(img)
+	_desaturated_textures[key] = out
+	return out
+
+
 func _slime_pixel_size(s: float) -> float:
 	return maxf(3.0, round(SLIME_PIXEL * s))
 
@@ -3656,6 +3825,7 @@ func _cosmetic_draw_scale(tex: Texture2D) -> float:
 func _invalidate_cosmetic_textures() -> void:
 	_hat_textures.clear()
 	_accessory_textures.clear()
+	_desaturated_textures.clear()
 
 
 func _cosmetic_slug(text: String) -> String:
@@ -3902,14 +4072,16 @@ func _slime_texture(body: Color, blink: bool, ouch: bool = false, happy: bool = 
 
 
 func _character_width(c: Dictionary) -> float:
+	var s: float = _character_scale(c)
 	var tex: Texture2D = texture_for(str(c["sprite"]))
 	if tex != null:
-		var h: float = 112.0 * float(c["scale"])
+		var h: float = 112.0 * s
 		return h * float(tex.get_width()) / float(tex.get_height())
-	return SLIME_W * _slime_pixel_size(float(c["scale"]))
+	return SLIME_W * _slime_pixel_size(s)
 
 
 func _character_height(c: Dictionary) -> float:
+	var s: float = _character_scale(c)
 	if texture_for(str(c["sprite"])) != null:
-		return 112.0 * float(c["scale"])
-	return SLIME_H * _slime_pixel_size(float(c["scale"]))
+		return 112.0 * s
+	return SLIME_H * _slime_pixel_size(s)

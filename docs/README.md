@@ -104,6 +104,7 @@ The **Slime Party Conductor (detached)** window is a separate resizable window f
 
 - **Jump all:** adds an upward impulse to every character's current vertical velocity. It also affects characters already in the air, and stacks if pressed repeatedly.
 - **Test announcement:** fires the test announcement message at the top of the stage.
+- **Give superpowered:** gives one random character that does not already have it the **superpowered** buff. The character grows to 6× size with a gold outline and three faded trailing afterimages, and its hop speed and jump are doubled. An announcement says, for example, **Maple is now superpowered!**
 - **Party mode:** a toggle. While active it:
   - Temporarily overrides every character's accessory to sunglasses (without changing the saved accessories)
   - Projects five colored spotlight beams from the top of the stage (fairly opaque so they survive chroma keying)
@@ -121,7 +122,7 @@ The About splash is a centered Win95-style dialog with a blue panel containing t
 
 ### Persistence
 
-Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes background mode/environment/image/fit, global settings, speech lines, character definitions, custom hat and accessory definitions, custom sprite paths, hats, accessories, attachment points, and scales, plus the stream output settings (enabled, stream name, and FPS cap). Party mode and physics state are transient. Interface settings (render style and window size) are session-only and are not saved; the stage opens windowed at 1280×720 each launch.
+Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes background mode/environment/image/fit, global settings, speech lines, character definitions, custom hat and accessory definitions, custom sprite paths, hats, accessories, attachment points, and scales, plus the stream output settings (enabled, stream name, and FPS cap). Party mode, active buffs, and physics state are transient. Interface settings (render style and window size) are session-only and are not saved; the stage opens windowed at 1280×720 each launch.
 
 When no user config exists yet, the app first loads `saves/global/default.json` (a normal `slimeparty-global` version 2 file) and saves it as the user config. It contains the animated Sky with clouds environment and one character: **Slimey**, red, wearing sunglasses. Later launches use the user config; to see the shipped default again, remove or rename the user config file, or load `default.json` from the Import/Export tab.
 

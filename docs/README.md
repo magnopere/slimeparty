@@ -34,6 +34,7 @@ Characters are simulated rather than animated by hand: they hop around, settle, 
 Each character is configured independently:
 
 - Name and optional name tag
+- Active buffs show a small icon to the right of the character's name on the name tag; multiple buffs appear as a row of icons
 - Move speed, jump strength, and scale
 - Body color (procedural slimes)
 - Hat: Santa hat, Golden crown, or Ghastly Gibus, plus any custom hats added in Cosmetics
@@ -105,7 +106,7 @@ The **Slime Party Conductor (detached)** window is a separate resizable window f
 
 - **Jump all:** adds an upward impulse to every character's current vertical velocity. It also affects characters already in the air, and stacks if pressed repeatedly.
 - **Test announcement:** fires the test announcement message at the top of the stage.
-- **Give superpowered:** gives one random character that does not already have it the **superpowered** buff for 60 seconds. The character grows to 3× size with a bright gold outline and leaves up to three trailing afterimages as it moves, which fade to gold and disappear quickly, and its hop speed and jump are doubled. While the buff is active it continuously repels nearby characters, balls, and boxes away from itself, stronger the closer they are. An announcement says, for example, **Maple is now superpowered!** When the 60 seconds run out the buff wears off and the character returns to normal.
+- **Give superpowered:** gives one random character that does not already have it the **superpowered** buff for 60 seconds. The character grows to 3× size with a bright gold outline and a small gold lightning-bolt icon beside its name tag, and leaves up to three trailing afterimages as it moves, which fade to gold and disappear quickly; its hop speed and jump are doubled. While the buff is active it continuously repels nearby characters, balls, and boxes away from itself, stronger the closer they are. An announcement says, for example, **Maple is now superpowered!** When the 60 seconds run out the buff wears off and the character returns to normal.
 - **Party mode:** a toggle. While active it:
   - Temporarily overrides every character's accessory to sunglasses (without changing the saved accessories)
   - Projects five colored spotlight beams from the top of the stage (fairly opaque so they survive chroma keying)

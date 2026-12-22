@@ -414,3 +414,21 @@ func _draw_name_tag(c: Dictionary, cx: float, top_y: float, s: float) -> void:
 	var pos := Vector2(cx - text_size.x * 0.5, top_y - 16.0 * s)
 	draw_string_outline(stage.tag_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0))
 	draw_string(stage.tag_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1))
+	var icons: Array[Texture2D] = []
+	for id in stage.character_buff_ids(c):
+		var tex: Texture2D = stage._buff_icon_texture(str(id))
+		if tex != null:
+			icons.append(tex)
+	if icons.is_empty():
+		return
+	var icon_px: float = maxf(1.0, round(float(fs) / 13.0))
+	var icon_h: float = 10.0 * icon_px
+	var gap: float = maxf(2.0, round(float(fs) * 0.12))
+	var ascent: float = stage.tag_font.get_ascent(fs)
+	var descent: float = stage.tag_font.get_descent(fs)
+	var center_y: float = pos.y + (descent - ascent) * 0.5
+	var x: float = pos.x + text_size.x + gap
+	for tex in icons:
+		var icon_w: float = icon_h * float(tex.get_width()) / float(tex.get_height())
+		draw_texture_rect(tex, Rect2(x, center_y - icon_h * 0.5, icon_w, icon_h), false)
+		x += icon_w + gap

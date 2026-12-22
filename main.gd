@@ -170,6 +170,7 @@ const BUFF_DEFINITIONS: Dictionary = {
 		"duration": 60.0,
 		"outline_color": Color("ffd700"),
 		"afterimages": true,
+		"icon": "superpowered",
 		"impulse": {
 			"radius": 420.0,
 			"power": 2400.0,
@@ -187,6 +188,18 @@ const AFTERIMAGE_FADE_POWER := 3.0
 const AFTERIMAGE_GOLD_MIX_RATE := 2.0
 const AFTERIMAGE_GOLD := Color("ffd700")
 const AFTERIMAGE_GOLD_STEPS := 8
+const SUPERPOWERED_ICON_ROWS: Array[String] = [
+	"...KKK..",
+	"..KYYK..",
+	"..KYWK..",
+	".KYYYK..",
+	"KYYYYYK.",
+	"KYYYYK..",
+	".KKYYK..",
+	"...KYYK.",
+	"..KYYK..",
+	"..KKK...",
+]
 
 var rng := RandomNumberGenerator.new()
 var stage_view_mode := "windowed"
@@ -244,6 +257,7 @@ var _hat_textures: Dictionary = {}
 var _accessory_textures: Dictionary = {}
 var _afterimage_textures: Dictionary = {}
 var _silhouette_textures: Dictionary = {}
+var _buff_icon_textures: Dictionary = {}
 var custom_hats: Array[Dictionary] = []
 var custom_accessories: Array[Dictionary] = []
 var overlay_events: Array[Dictionary] = []
@@ -1676,6 +1690,47 @@ func _character_has_afterimages(c: Dictionary) -> bool:
 		if bool(def.get("afterimages", false)):
 			return true
 	return false
+
+
+func _buff_icon_texture(buff_id: String) -> Texture2D:
+	var def: Dictionary = buff_definition(buff_id)
+	var icon_id := str(def.get("icon", ""))
+	if icon_id == "":
+		return null
+	if _buff_icon_textures.has(icon_id):
+		return _buff_icon_textures[icon_id]
+	var rows: Array[String] = []
+	match icon_id:
+		"superpowered":
+			rows = SUPERPOWERED_ICON_ROWS
+	if rows.is_empty():
+		var path_tex: Texture2D = texture_for(icon_id)
+		if path_tex != null:
+			_buff_icon_textures[icon_id] = path_tex
+		return path_tex
+	var width: int = 0
+	for row in rows:
+		width = maxi(width, row.length())
+	var img := Image.create(width, rows.size(), false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			var ch := row.substr(x, 1)
+			var col := Color(0.0, 0.0, 0.0, 0.0)
+			match ch:
+				"K":
+					col = Color("2a1c00")
+				"Y":
+					col = Color("ffd700")
+				"W":
+					col = Color("fff3a0")
+				_:
+					continue
+			img.set_pixel(x, y, col)
+	var tex := ImageTexture.create_from_image(img)
+	_buff_icon_textures[icon_id] = tex
+	return tex
 
 
 func spawn_impulse_field(center: Vector2, radius: float, power: float, duration: float, layers: int = PHYSICS_LAYER_ALL, opts: Dictionary = {}) -> Dictionary:
@@ -4153,6 +4208,7 @@ func _invalidate_cosmetic_textures() -> void:
 	_accessory_textures.clear()
 	_afterimage_textures.clear()
 	_silhouette_textures.clear()
+	_buff_icon_textures.clear()
 
 
 func _cosmetic_slug(text: String) -> String:

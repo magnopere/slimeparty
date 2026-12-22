@@ -13,6 +13,8 @@ var accessory_x := 0.5
 var accessory_y := 0.42
 var hat_scale := 1.0
 var accessory_scale := 1.0
+var hat_fit_scale := 1.0
+var accessory_fit_scale := 1.0
 var interactive := false
 var selected := "hat"
 
@@ -29,7 +31,7 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 
 
-func set_data(sprite_tex: Texture2D, hat_tex: Texture2D, acc_tex: Texture2D, hx: float, hy: float, ax: float, ay: float, h_scale: float, a_scale: float, can_interact: bool) -> void:
+func set_data(sprite_tex: Texture2D, hat_tex: Texture2D, acc_tex: Texture2D, hx: float, hy: float, ax: float, ay: float, h_scale: float, a_scale: float, can_interact: bool, h_fit: float = 1.0, a_fit: float = 1.0) -> void:
 	sprite_texture = sprite_tex
 	hat_texture = hat_tex
 	accessory_texture = acc_tex
@@ -39,6 +41,8 @@ func set_data(sprite_tex: Texture2D, hat_tex: Texture2D, acc_tex: Texture2D, hx:
 	accessory_y = clampf(ay, 0.0, 1.0)
 	hat_scale = h_scale
 	accessory_scale = a_scale
+	hat_fit_scale = h_fit
+	accessory_fit_scale = a_fit
 	interactive = can_interact
 	queue_redraw()
 
@@ -54,15 +58,15 @@ func _content_bounds() -> Rect2:
 	var tex_size := sprite_texture.get_size()
 	var sprite_aspect: float = tex_size.x / maxf(1.0, tex_size.y)
 	if accessory_texture != null:
-		var ah: float = accessory_texture.get_height() * 6.0 / 112.0 * accessory_scale
-		var aw: float = accessory_texture.get_width() * 6.0 / 112.0 * accessory_scale / sprite_aspect
+		var ah: float = accessory_texture.get_height() * 6.0 / 112.0 * accessory_scale * accessory_fit_scale
+		var aw: float = accessory_texture.get_width() * 6.0 / 112.0 * accessory_scale * accessory_fit_scale / sprite_aspect
 		left = minf(left, accessory_x - aw * 0.5)
 		right = maxf(right, accessory_x + aw * 0.5)
 		top = minf(top, accessory_y - ah * 0.5)
 		bottom = maxf(bottom, accessory_y + ah * 0.5)
 	if hat_texture != null:
-		var hh: float = hat_texture.get_height() * 6.0 / 112.0 * hat_scale
-		var hw: float = hat_texture.get_width() * 6.0 / 112.0 * hat_scale / sprite_aspect
+		var hh: float = hat_texture.get_height() * 6.0 / 112.0 * hat_scale * hat_fit_scale
+		var hw: float = hat_texture.get_width() * 6.0 / 112.0 * hat_scale * hat_fit_scale / sprite_aspect
 		left = minf(left, hat_x - hw * 0.5)
 		right = maxf(right, hat_x + hw * 0.5)
 		top = minf(top, hat_y - hh)
@@ -126,13 +130,13 @@ func _draw() -> void:
 	if not interactive:
 		return
 	if accessory_texture != null:
-		var aw := accessory_texture.get_width() * px * accessory_scale
-		var ah := accessory_texture.get_height() * px * accessory_scale
+		var aw := accessory_texture.get_width() * px * accessory_scale * accessory_fit_scale
+		var ah := accessory_texture.get_height() * px * accessory_scale * accessory_fit_scale
 		var ap := _accessory_point(r)
 		draw_texture_rect(accessory_texture, Rect2(ap.x - aw * 0.5, ap.y - ah * 0.5, aw, ah), false)
 	if hat_texture != null:
-		var hw := hat_texture.get_width() * px * hat_scale
-		var hh := hat_texture.get_height() * px * hat_scale
+		var hw := hat_texture.get_width() * px * hat_scale * hat_fit_scale
+		var hh := hat_texture.get_height() * px * hat_scale * hat_fit_scale
 		var hp := _hat_point(r)
 		draw_texture_rect(hat_texture, Rect2(hp.x - hw * 0.5, hp.y - hh, hw, hh), false)
 	_draw_marker(_hat_point(r), Color("ff4fd8"), "H", selected == "hat")

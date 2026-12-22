@@ -101,6 +101,9 @@ const HAT_OPTIONS: Array[String] = ["", "santa", "crown", "gibus"]
 const HAT_LABELS: Array[String] = ["None", "Santa hat", "Golden crown", "Ghastly Gibus"]
 const ACCESSORY_OPTIONS: Array[String] = ["", "sunglasses"]
 const ACCESSORY_LABELS: Array[String] = ["None", "Sunglasses"]
+# NOTE (Benny, 2026-12-22): built-in slime/hat/accessory pixel art still lives in
+# string-array pixel maps. Custom cosmetics already use imported image files.
+# A future refactor could move this built-in art to sprite assets if needed.
 const SANTA_ROWS: Array[String] = [
 	"............WW..",
 	".........DRRWW..",
@@ -204,6 +207,8 @@ var _textures: Dictionary = {}
 var _slime_textures: Dictionary = {}
 var _hat_textures: Dictionary = {}
 var _accessory_textures: Dictionary = {}
+var custom_hats: Array[Dictionary] = []
+var custom_accessories: Array[Dictionary] = []
 var overlay_events: Array[Dictionary] = []
 var announce_queue: Array[Dictionary] = []
 var speech_lines: Array[String] = []
@@ -916,8 +921,14 @@ func _character_from_save_dict(item: Dictionary, width: float) -> Dictionary:
 	c["sprite_ouch_on"] = bool(item.get("sprite_ouch_on", false))
 	c["sprite_happy"] = str(item.get("sprite_happy", ""))
 	c["sprite_happy_on"] = bool(item.get("sprite_happy_on", false))
-	c["hat"] = str(item.get("hat", ""))
-	c["accessory"] = str(item.get("accessory", ""))
+	var hat_id := str(item.get("hat", ""))
+	if hat_id != "" and not HAT_OPTIONS.has(hat_id) and find_custom_cosmetic("hat", hat_id).is_empty():
+		hat_id = ""
+	c["hat"] = hat_id
+	var accessory_id := str(item.get("accessory", ""))
+	if accessory_id != "" and not ACCESSORY_OPTIONS.has(accessory_id) and find_custom_cosmetic("accessory", accessory_id).is_empty():
+		accessory_id = ""
+	c["accessory"] = accessory_id
 	c["hat_x"] = clampf(float(item.get("hat_x", 0.5)), 0.0, 1.0)
 	c["hat_y"] = clampf(float(item.get("hat_y", 0.12)), 0.0, 1.0)
 	c["accessory_x"] = clampf(float(item.get("accessory_x", 0.5)), 0.0, 1.0)
@@ -949,6 +960,8 @@ func save_config() -> void:
 		"stream_enabled": stream_enabled,
 		"stream_name": stream_name,
 		"stream_fps": stream_fps,
+		"custom_hats": custom_hats.duplicate(true),
+		"custom_accessories": custom_accessories.duplicate(true),
 		"characters": [],
 	}
 	for c in characters:
@@ -995,6 +1008,9 @@ func _load_config() -> bool:
 	var loaded_stream_name := str(parsed.get("stream_name", DEFAULT_STREAM_NAME)).strip_edges()
 	stream_name = loaded_stream_name if loaded_stream_name != "" else DEFAULT_STREAM_NAME
 	stream_fps = 60 if int(parsed.get("stream_fps", 60)) >= 45 else 30
+	if parsed.has("custom_hats") or parsed.has("custom_accessories"):
+		_apply_custom_cosmetics(parsed)
+		_invalidate_cosmetic_textures()
 	characters.clear()
 	overlay_events.clear()
 	announce_queue.clear()
@@ -1003,6 +1019,7 @@ func _load_config() -> bool:
 		for item in arr:
 			if typeof(item) == TYPE_DICTIONARY:
 				characters.append(_character_from_save_dict(item, width))
+	_sanitize_character_cosmetics()
 	return true
 
 
@@ -1153,6 +1170,8 @@ func _global_config_data() -> Dictionary:
 		"stream_enabled": stream_enabled,
 		"stream_name": stream_name,
 		"stream_fps": stream_fps,
+		"custom_hats": custom_hats.duplicate(true),
+		"custom_accessories": custom_accessories.duplicate(true),
 		"characters": saved_characters,
 	}
 
@@ -1197,6 +1216,8 @@ func _apply_global_config_data(data: Dictionary) -> int:
 	var loaded_stream_name := str(data.get("stream_name", stream_name)).strip_edges()
 	stream_name = loaded_stream_name if loaded_stream_name != "" else DEFAULT_STREAM_NAME
 	stream_fps = 60 if int(data.get("stream_fps", stream_fps)) >= 45 else 30
+	_apply_custom_cosmetics(data)
+	_invalidate_cosmetic_textures()
 	var restored_characters := -1
 	if data.has("characters") and typeof(data["characters"]) == TYPE_ARRAY:
 		if slime_dialog != null and slime_dialog.visible:
@@ -1220,6 +1241,7 @@ func _apply_global_config_data(data: Dictionary) -> int:
 	_apply_tag_font()
 	_apply_speech_font()
 	_apply_stream_exporter_settings()
+	_sanitize_character_cosmetics()
 	queue_redraw()
 	save_config()
 	return restored_characters
@@ -2562,8 +2584,7 @@ func _create_slime_dialog() -> void:
 	hat_lbl.custom_minimum_size.x = 80
 	hat_row.add_child(hat_lbl)
 	_slime_hat_option = OptionButton.new()
-	for label in HAT_LABELS:
-		_slime_hat_option.add_item(label)
+	_refresh_slime_cosmetic_options()
 	_slime_hat_option.item_selected.connect(_on_slime_hat_selected)
 	hat_row.add_child(_slime_hat_option)
 
@@ -2575,10 +2596,9 @@ func _create_slime_dialog() -> void:
 	accessory_lbl.custom_minimum_size.x = 80
 	accessory_row.add_child(accessory_lbl)
 	_slime_accessory_option = OptionButton.new()
-	for label in ACCESSORY_LABELS:
-		_slime_accessory_option.add_item(label)
 	_slime_accessory_option.item_selected.connect(_on_slime_accessory_selected)
 	accessory_row.add_child(_slime_accessory_option)
+	_refresh_slime_cosmetic_options()
 
 	var sprite_row := HBoxContainer.new()
 	sprite_row.add_theme_constant_override("separation", 7)
@@ -2761,7 +2781,7 @@ func _refresh_slime_attachment_selector() -> void:
 		var hat_tex: Texture2D = _hat_texture(hat_key) if hat_key != "" else null
 		var acc_tex: Texture2D = _accessory_texture(accessory_key) if accessory_key != "" else null
 		_slime_attachment_section.visible = true
-		_slime_attachment_selector.set_data(tex, hat_tex, acc_tex, float(c.get("hat_x", 0.5)), float(c.get("hat_y", 0.12)), float(c.get("accessory_x", 0.5)), float(c.get("accessory_y", 0.42)), float(c.get("hat_scale", 1.0)), float(c.get("accessory_scale", 1.0)), true)
+		_slime_attachment_selector.set_data(tex, hat_tex, acc_tex, float(c.get("hat_x", 0.5)), float(c.get("hat_y", 0.12)), float(c.get("accessory_x", 0.5)), float(c.get("accessory_y", 0.42)), float(c.get("hat_scale", 1.0)), float(c.get("accessory_scale", 1.0)), true, _cosmetic_draw_scale(hat_tex), _cosmetic_draw_scale(acc_tex))
 		var prev_loading: bool = _slime_dialog_loading
 		_slime_dialog_loading = true
 		_slime_hat_scale_slider.value = float(c.get("hat_scale", 1.0))
@@ -2827,13 +2847,16 @@ func _load_slime_dialog(index: int) -> void:
 	_slime_jump_label.text = "%d%%" % int(round(float(c["jump"])))
 	_slime_scale_slider.value = float(c["scale"])
 	_slime_scale_label.text = "%.2f x" % float(c["scale"])
+	_refresh_slime_cosmetic_options()
 	var hat_key: String = str(c.get("hat", ""))
-	var hat_idx: int = HAT_OPTIONS.find(hat_key)
+	var hat_ids: Array[String] = hat_keys()
+	var hat_idx: int = hat_ids.find(hat_key)
 	if hat_idx < 0:
 		hat_idx = 0
 	_slime_hat_option.select(hat_idx)
 	var accessory_key: String = str(c.get("accessory", ""))
-	var accessory_idx: int = ACCESSORY_OPTIONS.find(accessory_key)
+	var accessory_ids: Array[String] = accessory_keys()
+	var accessory_idx: int = accessory_ids.find(accessory_key)
 	if accessory_idx < 0:
 		accessory_idx = 0
 	_slime_accessory_option.select(accessory_idx)
@@ -2964,18 +2987,20 @@ func _on_slime_sprite_happy_toggled(pressed: bool) -> void:
 func _on_slime_hat_selected(idx: int) -> void:
 	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
 		return
-	if idx < 0 or idx >= HAT_OPTIONS.size():
+	var ids: Array[String] = hat_keys()
+	if idx < 0 or idx >= ids.size():
 		return
-	characters[_slime_dialog_index]["hat"] = HAT_OPTIONS[idx]
+	characters[_slime_dialog_index]["hat"] = ids[idx]
 	_after_slime_dialog_edit()
 
 
 func _on_slime_accessory_selected(idx: int) -> void:
 	if _slime_dialog_loading or _slime_dialog_index < 0 or _slime_dialog_index >= characters.size():
 		return
-	if idx < 0 or idx >= ACCESSORY_OPTIONS.size():
+	var ids: Array[String] = accessory_keys()
+	if idx < 0 or idx >= ids.size():
 		return
-	characters[_slime_dialog_index]["accessory"] = ACCESSORY_OPTIONS[idx]
+	characters[_slime_dialog_index]["accessory"] = ids[idx]
 	_after_slime_dialog_edit()
 
 
@@ -3392,8 +3417,19 @@ func _slime_pixel_size(s: float) -> float:
 
 
 func _hat_texture(kind: String) -> Texture2D:
+	if kind == "":
+		return null
 	if _hat_textures.has(kind):
 		return _hat_textures[kind]
+	if not HAT_OPTIONS.has(kind):
+		var custom_item := find_custom_cosmetic("hat", kind)
+		if custom_item.is_empty():
+			return null
+		var custom_texture: Texture2D = texture_for(str(custom_item.get("path", "")))
+		if custom_texture == null:
+			return null
+		_hat_textures[kind] = custom_texture
+		return custom_texture
 	var rows: Array[String] = []
 	if kind == "santa":
 		rows = SANTA_ROWS
@@ -3443,8 +3479,19 @@ func _hat_texture(kind: String) -> Texture2D:
 
 
 func _accessory_texture(kind: String) -> Texture2D:
+	if kind == "":
+		return null
 	if _accessory_textures.has(kind):
 		return _accessory_textures[kind]
+	if not ACCESSORY_OPTIONS.has(kind):
+		var custom_item := find_custom_cosmetic("accessory", kind)
+		if custom_item.is_empty():
+			return null
+		var custom_texture: Texture2D = texture_for(str(custom_item.get("path", "")))
+		if custom_texture == null:
+			return null
+		_accessory_textures[kind] = custom_texture
+		return custom_texture
 	var rows: Array[String] = []
 	if kind == "sunglasses":
 		rows = SUNGLASSES_ROWS
@@ -3470,6 +3517,309 @@ func _accessory_texture(kind: String) -> Texture2D:
 	var tex := ImageTexture.create_from_image(img)
 	_accessory_textures[kind] = tex
 	return tex
+
+
+# ---------------------------------------------------------------------------
+# Cosmetics (built-in pixel maps plus user-imported hat/accessory images)
+# ---------------------------------------------------------------------------
+
+func is_builtin_cosmetic(category: String, id: String) -> bool:
+	if id == "":
+		return false
+	if category == "hat":
+		return HAT_OPTIONS.has(id)
+	if category == "accessory":
+		return ACCESSORY_OPTIONS.has(id)
+	return false
+
+
+func _builtin_cosmetic_label(category: String, id: String) -> String:
+	if category == "hat":
+		var hat_idx: int = HAT_OPTIONS.find(id)
+		if hat_idx >= 0 and hat_idx < HAT_LABELS.size():
+			return HAT_LABELS[hat_idx]
+	elif category == "accessory":
+		var accessory_idx: int = ACCESSORY_OPTIONS.find(id)
+		if accessory_idx >= 0 and accessory_idx < ACCESSORY_LABELS.size():
+			return ACCESSORY_LABELS[accessory_idx]
+	return id
+
+
+func _custom_cosmetic_list(category: String) -> Array[Dictionary]:
+	if category == "hat":
+		return custom_hats
+	return custom_accessories
+
+
+func find_custom_cosmetic(category: String, id: String) -> Dictionary:
+	if id == "":
+		return {}
+	for item in _custom_cosmetic_list(category):
+		if str(item.get("id", "")) == id:
+			return item
+	return {}
+
+
+func is_custom_cosmetic(category: String, id: String) -> bool:
+	return not find_custom_cosmetic(category, id).is_empty()
+
+
+func _cosmetic_display_name(category: String, id: String) -> String:
+	if id == "":
+		return "None"
+	if is_builtin_cosmetic(category, id):
+		return _builtin_cosmetic_label(category, id)
+	var item := find_custom_cosmetic(category, id)
+	if item.is_empty():
+		return "(missing)"
+	var nm := str(item.get("name", "")).strip_edges()
+	if nm == "":
+		return "(unnamed hat)" if category == "hat" else "(unnamed accessory)"
+	return nm
+
+
+func cosmetic_entries(category: String) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	var ids: Array[String] = HAT_OPTIONS if category == "hat" else ACCESSORY_OPTIONS
+	for id in ids:
+		if id == "":
+			continue
+		entries.append({"id": id, "label": _builtin_cosmetic_label(category, id), "builtin": true, "path": ""})
+	for item in _custom_cosmetic_list(category):
+		var id := str(item.get("id", ""))
+		if id == "":
+			continue
+		entries.append({"id": id, "label": _cosmetic_display_name(category, id), "builtin": false, "path": str(item.get("path", ""))})
+	return entries
+
+
+func cosmetic_entry(category: String, id: String) -> Dictionary:
+	if id == "":
+		return {}
+	if is_builtin_cosmetic(category, id):
+		return {"id": id, "label": _builtin_cosmetic_label(category, id), "builtin": true, "path": ""}
+	var item := find_custom_cosmetic(category, id)
+	if item.is_empty():
+		return {}
+	return {"id": id, "label": _cosmetic_display_name(category, id), "builtin": false, "path": str(item.get("path", "")), "settings": item.get("settings", {})}
+
+
+func cosmetic_choice_keys(category: String) -> Array[String]:
+	var keys: Array[String] = [""]
+	for entry in cosmetic_entries(category):
+		keys.append(str(entry["id"]))
+	return keys
+
+
+func cosmetic_choice_labels(category: String) -> Array[String]:
+	var labels: Array[String] = ["None"]
+	for entry in cosmetic_entries(category):
+		labels.append(str(entry["label"]))
+	return labels
+
+
+func hat_keys() -> Array[String]:
+	return cosmetic_choice_keys("hat")
+
+
+func hat_labels() -> Array[String]:
+	return cosmetic_choice_labels("hat")
+
+
+func accessory_keys() -> Array[String]:
+	return cosmetic_choice_keys("accessory")
+
+
+func accessory_labels() -> Array[String]:
+	return cosmetic_choice_labels("accessory")
+
+
+func cosmetic_preview_texture(category: String, id: String) -> Texture2D:
+	if category == "hat":
+		return _hat_texture(id)
+	if category == "accessory":
+		return _accessory_texture(id)
+	return null
+
+
+func _cosmetic_draw_scale(tex: Texture2D) -> float:
+	# Built-in pixel maps are 16 texels across. Imported images are scaled so
+	# their longest side is 16 texels, matching the default cosmetics.
+	if tex == null:
+		return 1.0
+	var longest: float = maxf(float(tex.get_width()), float(tex.get_height()))
+	if longest <= 0.0:
+		return 1.0
+	return float(SLIME_W) / longest
+
+
+func _invalidate_cosmetic_textures() -> void:
+	_hat_textures.clear()
+	_accessory_textures.clear()
+
+
+func _cosmetic_slug(text: String) -> String:
+	var out := ""
+	var lower := text.to_lower()
+	for i in lower.length():
+		var ch := lower.substr(i, 1)
+		if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"):
+			out += ch
+		elif out != "" and not out.ends_with("_"):
+			out += "_"
+	while out.ends_with("_"):
+		out = out.substr(0, out.length() - 1)
+	if out == "":
+		out = "item"
+	return out
+
+
+func _cosmetic_id_taken(category: String, id: String) -> bool:
+	return is_builtin_cosmetic(category, id) or is_custom_cosmetic(category, id)
+
+
+func _cosmetic_name_taken(category: String, name_text: String) -> bool:
+	var wanted := name_text.strip_edges().to_lower()
+	for entry in cosmetic_entries(category):
+		if str(entry["label"]).strip_edges().to_lower() == wanted:
+			return true
+	return false
+
+
+func add_custom_cosmetic(category: String, image_path: String) -> Dictionary:
+	if category != "hat" and category != "accessory":
+		return {"ok": false, "message": "Unknown cosmetic type."}
+	var path := image_path.strip_edges()
+	if path == "" or not FileAccess.file_exists(path):
+		return {"ok": false, "message": "Image not found: " + path}
+	if texture_for(path) == null:
+		return {"ok": false, "message": "Could not load image: " + path}
+	var kind_word := "hat" if category == "hat" else "accessory"
+	var base_name := path.get_file().get_basename().strip_edges()
+	if base_name == "":
+		base_name = "Custom " + kind_word
+	var display_name := base_name
+	var suffix := 2
+	while _cosmetic_name_taken(category, display_name):
+		display_name = "%s %d" % [base_name, suffix]
+		suffix += 1
+	var base_id := "custom:" + _cosmetic_slug(display_name)
+	var id := base_id
+	suffix = 2
+	while _cosmetic_id_taken(category, id):
+		id = "%s_%d" % [base_id, suffix]
+		suffix += 1
+	var list := _custom_cosmetic_list(category)
+	list.append({"id": id, "name": display_name, "path": path, "settings": {}})
+	_invalidate_cosmetic_textures()
+	save_config()
+	queue_redraw()
+	return {"ok": true, "id": id, "name": display_name, "message": "Added custom %s \"%s\"." % [kind_word, display_name]}
+
+
+func rename_custom_cosmetic(category: String, id: String, new_name: String) -> bool:
+	var item := find_custom_cosmetic(category, id)
+	if item.is_empty():
+		return false
+	var clean := new_name.strip_edges()
+	if str(item.get("name", "")) == clean:
+		return false
+	item["name"] = clean
+	save_config()
+	queue_redraw()
+	return true
+
+
+func set_custom_cosmetic_path(category: String, id: String, path: String) -> bool:
+	var item := find_custom_cosmetic(category, id)
+	if item.is_empty():
+		return false
+	var clean := path.strip_edges()
+	if str(item.get("path", "")) == clean:
+		return false
+	item["path"] = clean
+	_invalidate_cosmetic_textures()
+	save_config()
+	queue_redraw()
+	return true
+
+
+func remove_custom_cosmetic(category: String, id: String) -> Dictionary:
+	var kind_word := "hat" if category == "hat" else "accessory"
+	var plural_word := "hats" if category == "hat" else "accessories"
+	if is_builtin_cosmetic(category, id):
+		return {"ok": false, "message": "Default %s cannot be removed." % plural_word}
+	var list := _custom_cosmetic_list(category)
+	for i in list.size():
+		if str(list[i].get("id", "")) != id:
+			continue
+		list.remove_at(i)
+		_invalidate_cosmetic_textures()
+		for c in characters:
+			if category == "hat" and str(c.get("hat", "")) == id:
+				c["hat"] = ""
+			elif category == "accessory" and str(c.get("accessory", "")) == id:
+				c["accessory"] = ""
+		save_config()
+		queue_redraw()
+		return {"ok": true, "message": "Removed custom %s." % kind_word}
+	return {"ok": false, "message": "Select a custom %s first." % kind_word}
+
+
+func _parse_custom_cosmetics(value, category: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if typeof(value) != TYPE_ARRAY:
+		return out
+	for raw in value:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var item: Dictionary = raw
+		var id := str(item.get("id", "")).strip_edges()
+		if id == "" or is_builtin_cosmetic(category, id):
+			continue
+		var duplicate := false
+		for existing in out:
+			if str(existing["id"]) == id:
+				duplicate = true
+				break
+		if duplicate:
+			continue
+		var name_text := str(item.get("name", "")).strip_edges()
+		if name_text == "":
+			name_text = "Custom hat" if category == "hat" else "Custom accessory"
+		var settings = item.get("settings", {})
+		if typeof(settings) != TYPE_DICTIONARY:
+			settings = {}
+		out.append({"id": id, "name": name_text, "path": str(item.get("path", "")), "settings": settings})
+	return out
+
+
+func _apply_custom_cosmetics(data: Dictionary) -> void:
+	if data.has("custom_hats"):
+		custom_hats = _parse_custom_cosmetics(data["custom_hats"], "hat")
+	if data.has("custom_accessories"):
+		custom_accessories = _parse_custom_cosmetics(data["custom_accessories"], "accessory")
+
+
+func _sanitize_character_cosmetics() -> void:
+	for c in characters:
+		var hat_id := str(c.get("hat", ""))
+		if hat_id != "" and not HAT_OPTIONS.has(hat_id) and find_custom_cosmetic("hat", hat_id).is_empty():
+			c["hat"] = ""
+		var accessory_id := str(c.get("accessory", ""))
+		if accessory_id != "" and not ACCESSORY_OPTIONS.has(accessory_id) and find_custom_cosmetic("accessory", accessory_id).is_empty():
+			c["accessory"] = ""
+
+
+func _refresh_slime_cosmetic_options() -> void:
+	if _slime_hat_option != null:
+		_slime_hat_option.clear()
+		for label in hat_labels():
+			_slime_hat_option.add_item(label)
+	if _slime_accessory_option != null:
+		_slime_accessory_option.clear()
+		for label in accessory_labels():
+			_slime_accessory_option.add_item(label)
 
 
 func _slime_texture(body: Color, blink: bool, ouch: bool = false, happy: bool = false) -> Texture2D:

@@ -201,6 +201,7 @@ func _draw_hat(kind: String, center_x: float, slime_top: float, s: float, dir: f
 	var tex: Texture2D = stage._hat_texture(kind)
 	if tex == null:
 		return slime_top
+	var fit: float = stage._cosmetic_draw_scale(tex)
 	var px: float = stage._slime_pixel_size(s)
 	var drop := 3.0
 	if kind == "crown":
@@ -208,8 +209,8 @@ func _draw_hat(kind: String, center_x: float, slime_top: float, s: float, dir: f
 	elif kind == "gibus":
 		drop = 5.0
 	var anchor_y: float = slime_top + drop * px * sy
-	var w: float = tex.get_width() * px * sx
-	var h: float = tex.get_height() * px * sy
+	var w: float = tex.get_width() * px * sx * fit
+	var h: float = tex.get_height() * px * sy * fit
 	draw_set_transform(Vector2(center_x, anchor_y), 0.0, Vector2(dir, 1.0))
 	draw_texture_rect(tex, Rect2(-w * 0.5, -h, w, h), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -220,9 +221,10 @@ func _draw_accessory(kind: String, center_x: float, foot_y: float, s: float, dir
 	var tex: Texture2D = stage._accessory_texture(kind)
 	if tex == null:
 		return
+	var fit: float = stage._cosmetic_draw_scale(tex)
 	var px: float = stage._slime_pixel_size(s)
-	var w: float = tex.get_width() * px * sx
-	var h: float = tex.get_height() * px * sy
+	var w: float = tex.get_width() * px * sx * fit
+	var h: float = tex.get_height() * px * sy * fit
 	var slime_h: float = stage.SLIME_H * px
 	var top_offset: float = -slime_h * sy + 4.0 * px * sy
 	draw_set_transform(Vector2(center_x, foot_y), 0.0, Vector2(dir, 1.0))
@@ -234,9 +236,10 @@ func _draw_hat_at(kind: String, anchor_x: float, anchor_y: float, s: float, dir:
 	var tex: Texture2D = stage._hat_texture(kind)
 	if tex == null:
 		return anchor_y
+	var fit: float = stage._cosmetic_draw_scale(tex)
 	var px: float = stage._slime_pixel_size(s)
-	var w: float = tex.get_width() * px * sx * size_scale
-	var h: float = tex.get_height() * px * sy * size_scale
+	var w: float = tex.get_width() * px * sx * size_scale * fit
+	var h: float = tex.get_height() * px * sy * size_scale * fit
 	draw_set_transform(Vector2(anchor_x, anchor_y), 0.0, Vector2(dir, 1.0))
 	draw_texture_rect(tex, Rect2(-w * 0.5, -h, w, h), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -247,9 +250,10 @@ func _draw_accessory_at(kind: String, anchor_x: float, anchor_y: float, s: float
 	var tex: Texture2D = stage._accessory_texture(kind)
 	if tex == null:
 		return
+	var fit: float = stage._cosmetic_draw_scale(tex)
 	var px: float = stage._slime_pixel_size(s)
-	var w: float = tex.get_width() * px * sx * size_scale
-	var h: float = tex.get_height() * px * sy * size_scale
+	var w: float = tex.get_width() * px * sx * size_scale * fit
+	var h: float = tex.get_height() * px * sy * size_scale * fit
 	draw_set_transform(Vector2(anchor_x, anchor_y), 0.0, Vector2(dir, 1.0))
 	draw_texture_rect(tex, Rect2(-w * 0.5, -h * 0.5, w, h), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -5,6 +5,7 @@ const TitleBarScript = preload("res://win95_titlebar.gd")
 const ResizeGripScript = preload("res://resize_grip.gd")
 const AttachmentSelectorScript = preload("res://attachment_selector.gd")
 const CharacterPreviewScript = preload("res://character_preview.gd")
+const CosmeticPreviewScript = preload("res://cosmetic_preview.gd")
 
 var stage
 var embedded := false
@@ -27,6 +28,7 @@ var _ouch_label: Label
 var _global_tab: VBoxContainer
 var _background_tab: VBoxContainer
 var _characters_tab: VBoxContainer
+var _cosmetics_tab: VBoxContainer
 var _lines_tab: VBoxContainer
 var _interface_tab: VBoxContainer
 var _stream_tab: VBoxContainer
@@ -36,6 +38,7 @@ var _export_file_list: ItemList
 var _tab_global: Button
 var _tab_background: Button
 var _tab_characters: Button
+var _tab_cosmetics: Button
 var _tab_lines: Button
 var _tab_interface: Button
 var _tab_stream: Button
@@ -82,6 +85,25 @@ var _char_subtab_import_export: Button
 var _character_export_name_edit: LineEdit
 var _character_export_file_list: ItemList
 var _character_preview
+var _hat_list: ItemList
+var _accessory_list: ItemList
+var _remove_hat_btn: Button
+var _remove_accessory_btn: Button
+var _cosmetic_preview
+var _cosmetic_name_edit: LineEdit
+var _cosmetic_path_row: HBoxContainer
+var _cosmetic_path_edit: LineEdit
+var _cosmetic_type_label: Label
+var _cosmetic_settings_heading: Label
+var _cosmetic_settings_section: VBoxContainer
+var _cosmetic_file_dialog: FileDialog
+var _cosmetic_file_mode := "add"
+var _cosmetic_file_category := "hat"
+var _cosmetic_file_id := ""
+var _selected_hat_cosmetic := "santa"
+var _selected_accessory_cosmetic := "sunglasses"
+var _active_cosmetic := "hat"
+var _cosmetic_loading := false
 var _color_buttons: Dictionary = {}
 var _bg_option: OptionButton
 var _bg_picker: ColorPickerButton
@@ -196,6 +218,14 @@ func _build() -> void:
 	_tab_characters.custom_minimum_size.x = 100
 	_tab_characters.toggled.connect(_on_tab_toggled.bind("characters"))
 	tabs.add_child(_tab_characters)
+	_tab_cosmetics = Button.new()
+	_tab_cosmetics.text = "Cosmetics"
+	_tab_cosmetics.toggle_mode = true
+	_tab_cosmetics.button_group = tab_group
+	_tab_cosmetics.focus_mode = Control.FOCUS_NONE
+	_tab_cosmetics.custom_minimum_size.x = 100
+	_tab_cosmetics.toggled.connect(_on_tab_toggled.bind("cosmetics"))
+	tabs.add_child(_tab_cosmetics)
 	_tab_lines = Button.new()
 	_tab_lines.text = "Speaking"
 	_tab_lines.toggle_mode = true
@@ -242,6 +272,10 @@ func _build() -> void:
 	_characters_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_characters_tab.visible = false
 	root.add_child(_characters_tab)
+	_cosmetics_tab = VBoxContainer.new()
+	_cosmetics_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_cosmetics_tab.visible = false
+	root.add_child(_cosmetics_tab)
 	_lines_tab = VBoxContainer.new()
 	_lines_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_lines_tab.visible = false
@@ -515,8 +549,7 @@ func _build() -> void:
 	_editor.add_child(hat_row)
 	hat_row.add_child(_label_with("Hat", 84))
 	_hat_option = OptionButton.new()
-	for label in stage.HAT_LABELS:
-		_hat_option.add_item(label)
+	_refresh_character_cosmetic_options()
 	_hat_option.item_selected.connect(_on_hat_selected)
 	hat_row.add_child(_hat_option)
 
@@ -526,10 +559,9 @@ func _build() -> void:
 	_editor.add_child(accessory_row)
 	accessory_row.add_child(_label_with("Accessory", 84))
 	_accessory_option = OptionButton.new()
-	for label in stage.ACCESSORY_LABELS:
-		_accessory_option.add_item(label)
 	_accessory_option.item_selected.connect(_on_accessory_selected)
 	accessory_row.add_child(_accessory_option)
+	_refresh_character_cosmetic_options()
 
 	# sprite
 	var sprite_row := HBoxContainer.new()
@@ -694,6 +726,124 @@ func _build() -> void:
 	_character_export_file_list.item_selected.connect(_on_character_export_file_selected)
 	_character_export_file_list.item_activated.connect(_on_character_export_file_activated)
 	_char_import_export_panel.add_child(_character_export_file_list)
+
+	# ---- cosmetics tab ----
+	var cosmetics_content := HBoxContainer.new()
+	cosmetics_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cosmetics_content.add_theme_constant_override("separation", 14)
+	_cosmetics_tab.add_child(cosmetics_content)
+
+	var cosmetics_left := VBoxContainer.new()
+	cosmetics_left.custom_minimum_size.x = 250
+	cosmetics_left.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cosmetics_left.add_theme_constant_override("separation", 7)
+	cosmetics_content.add_child(cosmetics_left)
+
+	var hats_heading := Label.new()
+	hats_heading.text = "Hats"
+	hats_heading.add_theme_font_size_override("font_size", 20)
+	cosmetics_left.add_child(hats_heading)
+	_hat_list = ItemList.new()
+	_hat_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_hat_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hat_list.custom_minimum_size.y = 110
+	_hat_list.item_selected.connect(_on_cosmetic_selected.bind("hat"))
+	cosmetics_left.add_child(_hat_list)
+	var hat_btns := HBoxContainer.new()
+	hat_btns.add_theme_constant_override("separation", 7)
+	cosmetics_left.add_child(hat_btns)
+	var add_hat_btn := Button.new()
+	add_hat_btn.text = "Add hat..."
+	add_hat_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_hat_btn.pressed.connect(_on_cosmetic_add_pressed.bind("hat"))
+	hat_btns.add_child(add_hat_btn)
+	_remove_hat_btn = Button.new()
+	_remove_hat_btn.text = "Remove"
+	_remove_hat_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_remove_hat_btn.pressed.connect(_on_cosmetic_remove_pressed.bind("hat"))
+	hat_btns.add_child(_remove_hat_btn)
+
+	var accessories_heading := Label.new()
+	accessories_heading.text = "Accessories"
+	accessories_heading.add_theme_font_size_override("font_size", 20)
+	cosmetics_left.add_child(accessories_heading)
+	_accessory_list = ItemList.new()
+	_accessory_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_accessory_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_accessory_list.custom_minimum_size.y = 110
+	_accessory_list.item_selected.connect(_on_cosmetic_selected.bind("accessory"))
+	cosmetics_left.add_child(_accessory_list)
+	var accessory_btns := HBoxContainer.new()
+	accessory_btns.add_theme_constant_override("separation", 7)
+	cosmetics_left.add_child(accessory_btns)
+	var add_accessory_btn := Button.new()
+	add_accessory_btn.text = "Add accessory..."
+	add_accessory_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_accessory_btn.pressed.connect(_on_cosmetic_add_pressed.bind("accessory"))
+	accessory_btns.add_child(add_accessory_btn)
+	_remove_accessory_btn = Button.new()
+	_remove_accessory_btn.text = "Remove"
+	_remove_accessory_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_remove_accessory_btn.pressed.connect(_on_cosmetic_remove_pressed.bind("accessory"))
+	accessory_btns.add_child(_remove_accessory_btn)
+
+	var cosmetics_right := VBoxContainer.new()
+	cosmetics_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cosmetics_right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cosmetics_right.add_theme_constant_override("separation", 9)
+	cosmetics_content.add_child(cosmetics_right)
+
+	var cosmetic_preview_row := HBoxContainer.new()
+	cosmetic_preview_row.add_theme_constant_override("separation", 14)
+	cosmetics_right.add_child(cosmetic_preview_row)
+	_cosmetic_preview = CosmeticPreviewScript.new()
+	cosmetic_preview_row.add_child(_cosmetic_preview)
+	var cosmetic_info := VBoxContainer.new()
+	cosmetic_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cosmetic_info.add_theme_constant_override("separation", 9)
+	cosmetic_preview_row.add_child(cosmetic_info)
+	_cosmetic_type_label = Label.new()
+	cosmetic_info.add_child(_cosmetic_type_label)
+	var cosmetic_name_row := HBoxContainer.new()
+	cosmetic_name_row.add_theme_constant_override("separation", 10)
+	cosmetic_info.add_child(cosmetic_name_row)
+	cosmetic_name_row.add_child(_label_with("Name", 84))
+	_cosmetic_name_edit = LineEdit.new()
+	_cosmetic_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cosmetic_name_edit.placeholder_text = "Cosmetic name"
+	_cosmetic_name_edit.text_changed.connect(_on_cosmetic_name_changed)
+	cosmetic_name_row.add_child(_cosmetic_name_edit)
+	_cosmetic_path_row = HBoxContainer.new()
+	_cosmetic_path_row.add_theme_constant_override("separation", 7)
+	cosmetic_info.add_child(_cosmetic_path_row)
+	_cosmetic_path_row.add_child(_label_with("Image", 84))
+	_cosmetic_path_edit = LineEdit.new()
+	_cosmetic_path_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cosmetic_path_edit.placeholder_text = "PNG / JPG / WebP path"
+	_cosmetic_path_edit.text_changed.connect(_on_cosmetic_path_changed)
+	_cosmetic_path_row.add_child(_cosmetic_path_edit)
+	var cosmetic_browse_btn := Button.new()
+	cosmetic_browse_btn.text = "Browse..."
+	cosmetic_browse_btn.pressed.connect(_on_cosmetic_path_browse)
+	_cosmetic_path_row.add_child(cosmetic_browse_btn)
+
+	var cosmetic_hint := Label.new()
+	cosmetic_hint.text = "Imported images are scaled to match the default hat and accessory pixel size."
+	cosmetic_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cosmetic_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cosmetics_right.add_child(cosmetic_hint)
+
+	_cosmetic_settings_section = VBoxContainer.new()
+	_cosmetic_settings_section.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_cosmetic_settings_section.add_theme_constant_override("separation", 7)
+	cosmetics_right.add_child(_cosmetic_settings_section)
+	_cosmetic_settings_heading = Label.new()
+	_cosmetic_settings_heading.text = "Hat settings"
+	_cosmetic_settings_heading.add_theme_font_size_override("font_size", 18)
+	_cosmetic_settings_section.add_child(_cosmetic_settings_heading)
+	var cosmetic_settings_placeholder := Label.new()
+	cosmetic_settings_placeholder.text = "No settings yet."
+	_cosmetic_settings_section.add_child(cosmetic_settings_placeholder)
 
 	# ---- speaking tab: sub-tabs ----
 	var subtabs := HBoxContainer.new()
@@ -982,6 +1132,16 @@ func _build() -> void:
 	_background_file_dialog.file_selected.connect(_on_background_file_selected)
 	add_child(_background_file_dialog)
 
+	_cosmetic_file_dialog = FileDialog.new()
+	_cosmetic_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_cosmetic_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_cosmetic_file_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; Images"])
+	_cosmetic_file_dialog.title = "Choose a hat image"
+	_cosmetic_file_dialog.size = Vector2i(900, 600)
+	_cosmetic_file_dialog.theme = _theme
+	_cosmetic_file_dialog.file_selected.connect(_on_cosmetic_file_selected)
+	add_child(_cosmetic_file_dialog)
+
 
 func _slider_row(title: String, slider: HSlider, value_label: Label) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -1063,8 +1223,10 @@ func sync() -> void:
 	if _selected >= 0:
 		_list.select(_selected)
 	_loading = false
+	_refresh_character_cosmetic_options()
 	_load_editor()
 	_load_lines()
+	_sync_cosmetics()
 
 
 func _load_lines() -> void:
@@ -1094,12 +1256,15 @@ func _on_tab_toggled(pressed: bool, tab: String) -> void:
 	_global_tab.visible = tab == "global"
 	_background_tab.visible = tab == "background"
 	_characters_tab.visible = tab == "characters"
+	_cosmetics_tab.visible = tab == "cosmetics"
 	_lines_tab.visible = tab == "speaking"
 	_interface_tab.visible = tab == "interface"
 	_stream_tab.visible = tab == "stream"
 	_import_export_tab.visible = tab == "import_export"
 	if tab == "characters":
 		_queue_character_list_height_update()
+	elif tab == "cosmetics":
+		_sync_cosmetics()
 	if tab == "speaking":
 		_load_lines()
 	elif tab == "import_export":
@@ -1137,6 +1302,167 @@ func _update_character_list_height() -> void:
 func _refresh_character_preview() -> void:
 	if _character_preview != null:
 		_character_preview.queue_redraw()
+
+
+func _refresh_character_cosmetic_options() -> void:
+	if stage == null:
+		return
+	if _hat_option != null:
+		_hat_option.clear()
+		for label in stage.hat_labels():
+			_hat_option.add_item(label)
+	if _accessory_option != null:
+		_accessory_option.clear()
+		for label in stage.accessory_labels():
+			_accessory_option.add_item(label)
+
+
+func _rebuild_cosmetic_list(list: ItemList, entries: Array[Dictionary], selected_id: String) -> String:
+	list.clear()
+	var selected_idx := -1
+	var found := false
+	for i in entries.size():
+		var entry: Dictionary = entries[i]
+		list.add_item(str(entry["label"]))
+		list.set_item_metadata(i, str(entry["id"]))
+		if str(entry["id"]) == selected_id:
+			selected_idx = i
+			found = true
+	if not found:
+		selected_idx = 0 if entries.size() > 0 else -1
+		selected_id = str(entries[0]["id"]) if entries.size() > 0 else ""
+	if selected_idx >= 0:
+		list.select(selected_idx)
+	return selected_id
+
+
+func _sync_cosmetics() -> void:
+	if stage == null or _hat_list == null:
+		return
+	var was_loading := _cosmetic_loading
+	_cosmetic_loading = true
+	_selected_hat_cosmetic = _rebuild_cosmetic_list(_hat_list, stage.cosmetic_entries("hat"), _selected_hat_cosmetic)
+	_selected_accessory_cosmetic = _rebuild_cosmetic_list(_accessory_list, stage.cosmetic_entries("accessory"), _selected_accessory_cosmetic)
+	_load_cosmetic_details()
+	_cosmetic_loading = was_loading
+
+
+func _load_cosmetic_details() -> void:
+	if stage == null or _cosmetic_preview == null:
+		return
+	_remove_hat_btn.disabled = not stage.is_custom_cosmetic("hat", _selected_hat_cosmetic)
+	_remove_accessory_btn.disabled = not stage.is_custom_cosmetic("accessory", _selected_accessory_cosmetic)
+	_cosmetic_settings_heading.text = "Hat settings" if _active_cosmetic == "hat" else "Accessory settings"
+	var selected_id := _selected_hat_cosmetic if _active_cosmetic == "hat" else _selected_accessory_cosmetic
+	var entry: Dictionary = stage.cosmetic_entry(_active_cosmetic, selected_id)
+	if entry.is_empty():
+		_cosmetic_preview.set_texture(null)
+		_cosmetic_type_label.text = ""
+		_cosmetic_name_edit.text = ""
+		_cosmetic_name_edit.editable = false
+		_cosmetic_path_row.visible = false
+		return
+	var builtin := bool(entry.get("builtin", false))
+	_cosmetic_type_label.text = "Built-in" if builtin else "Custom image"
+	_cosmetic_name_edit.editable = not builtin
+	if not _cosmetic_name_edit.has_focus():
+		_cosmetic_name_edit.text = str(entry.get("label", ""))
+	_cosmetic_path_row.visible = not builtin
+	if not builtin and not _cosmetic_path_edit.has_focus():
+		_cosmetic_path_edit.text = str(entry.get("path", ""))
+	_cosmetic_preview.set_texture(stage.cosmetic_preview_texture(_active_cosmetic, selected_id))
+
+
+func _on_cosmetic_selected(idx: int, category: String) -> void:
+	if _cosmetic_loading or stage == null:
+		return
+	var list: ItemList = _hat_list if category == "hat" else _accessory_list
+	if idx < 0 or idx >= list.item_count:
+		return
+	var id := str(list.get_item_metadata(idx))
+	_active_cosmetic = category
+	if category == "hat":
+		_selected_hat_cosmetic = id
+	else:
+		_selected_accessory_cosmetic = id
+	var was_loading := _cosmetic_loading
+	_cosmetic_loading = true
+	_load_cosmetic_details()
+	_cosmetic_loading = was_loading
+
+
+func _on_cosmetic_add_pressed(category: String) -> void:
+	if stage == null or _cosmetic_file_dialog == null:
+		return
+	_cosmetic_file_mode = "add"
+	_cosmetic_file_category = category
+	_cosmetic_file_id = ""
+	_cosmetic_file_dialog.title = "Choose a hat image" if category == "hat" else "Choose an accessory image"
+	_cosmetic_file_dialog.popup_centered()
+
+
+func _on_cosmetic_path_browse() -> void:
+	if stage == null or _cosmetic_file_dialog == null:
+		return
+	var selected_id := _selected_hat_cosmetic if _active_cosmetic == "hat" else _selected_accessory_cosmetic
+	if not stage.is_custom_cosmetic(_active_cosmetic, selected_id):
+		return
+	_cosmetic_file_mode = "edit"
+	_cosmetic_file_category = _active_cosmetic
+	_cosmetic_file_id = selected_id
+	_cosmetic_file_dialog.title = "Choose a hat image" if _active_cosmetic == "hat" else "Choose an accessory image"
+	var item: Dictionary = stage.find_custom_cosmetic(_active_cosmetic, selected_id)
+	var current := str(item.get("path", ""))
+	if current != "" and FileAccess.file_exists(current):
+		_cosmetic_file_dialog.current_path = current
+	_cosmetic_file_dialog.popup_centered()
+
+
+func _on_cosmetic_file_selected(path: String) -> void:
+	if stage == null:
+		return
+	if _cosmetic_file_mode == "add":
+		var result: Dictionary = stage.add_custom_cosmetic(_cosmetic_file_category, path)
+		if bool(result.get("ok", false)):
+			if _cosmetic_file_category == "hat":
+				_selected_hat_cosmetic = str(result.get("id", ""))
+			else:
+				_selected_accessory_cosmetic = str(result.get("id", ""))
+			_active_cosmetic = _cosmetic_file_category
+			sync()
+		_status.text = str(result.get("message", ""))
+	else:
+		var changed: bool = stage.set_custom_cosmetic_path(_cosmetic_file_category, _cosmetic_file_id, path)
+		_status.text = "Image updated." if changed else "Could not update the image."
+
+
+func _on_cosmetic_name_changed(text: String) -> void:
+	if _cosmetic_loading or stage == null:
+		return
+	var selected_id := _selected_hat_cosmetic if _active_cosmetic == "hat" else _selected_accessory_cosmetic
+	stage.rename_custom_cosmetic(_active_cosmetic, selected_id, text)
+
+
+func _on_cosmetic_path_changed(text: String) -> void:
+	if _cosmetic_loading or stage == null:
+		return
+	var selected_id := _selected_hat_cosmetic if _active_cosmetic == "hat" else _selected_accessory_cosmetic
+	stage.set_custom_cosmetic_path(_active_cosmetic, selected_id, text)
+
+
+func _on_cosmetic_remove_pressed(category: String) -> void:
+	if stage == null:
+		return
+	_active_cosmetic = category
+	var selected_id := _selected_hat_cosmetic if category == "hat" else _selected_accessory_cosmetic
+	var result: Dictionary = stage.remove_custom_cosmetic(category, selected_id)
+	if bool(result.get("ok", false)):
+		if category == "hat":
+			_selected_hat_cosmetic = ""
+		else:
+			_selected_accessory_cosmetic = ""
+		sync()
+	_status.text = str(result.get("message", ""))
 
 
 func _on_character_tab_toggled(pressed: bool, tab: String) -> void:
@@ -1343,12 +1669,14 @@ func _load_editor() -> void:
 	_scale_slider.value = float(c["scale"])
 	_scale_label.text = "%.2f x" % float(c["scale"])
 	var hat_key: String = str(c.get("hat", ""))
-	var hat_idx: int = stage.HAT_OPTIONS.find(hat_key)
+	var hat_ids: Array[String] = stage.hat_keys()
+	var hat_idx: int = hat_ids.find(hat_key)
 	if hat_idx < 0:
 		hat_idx = 0
 	_hat_option.select(hat_idx)
 	var accessory_key: String = str(c.get("accessory", ""))
-	var accessory_idx: int = stage.ACCESSORY_OPTIONS.find(accessory_key)
+	var accessory_ids: Array[String] = stage.accessory_keys()
+	var accessory_idx: int = accessory_ids.find(accessory_key)
 	if accessory_idx < 0:
 		accessory_idx = 0
 	_accessory_option.select(accessory_idx)
@@ -1407,7 +1735,7 @@ func _refresh_preview() -> void:
 		var hat_tex: Texture2D = stage._hat_texture(hat_key) if hat_key != "" else null
 		var acc_tex: Texture2D = stage._accessory_texture(accessory_key) if accessory_key != "" else null
 		_attachment_section.visible = true
-		_attachment_selector.set_data(tex, hat_tex, acc_tex, float(c.get("hat_x", 0.5)), float(c.get("hat_y", 0.12)), float(c.get("accessory_x", 0.5)), float(c.get("accessory_y", 0.42)), float(c.get("hat_scale", 1.0)), float(c.get("accessory_scale", 1.0)), true)
+		_attachment_selector.set_data(tex, hat_tex, acc_tex, float(c.get("hat_x", 0.5)), float(c.get("hat_y", 0.12)), float(c.get("accessory_x", 0.5)), float(c.get("accessory_y", 0.42)), float(c.get("hat_scale", 1.0)), float(c.get("accessory_scale", 1.0)), true, stage._cosmetic_draw_scale(hat_tex), stage._cosmetic_draw_scale(acc_tex))
 		_loading = true
 		_hat_scale_slider.value = float(c.get("hat_scale", 1.0))
 		_hat_scale_label.text = "%.2f x" % float(c.get("hat_scale", 1.0))
@@ -1550,9 +1878,10 @@ func _on_scale_changed(v: float) -> void:
 func _on_hat_selected(idx: int) -> void:
 	if _loading or _selected < 0 or _selected >= stage.characters.size():
 		return
-	if idx < 0 or idx >= stage.HAT_OPTIONS.size():
+	var ids: Array[String] = stage.hat_keys()
+	if idx < 0 or idx >= ids.size():
 		return
-	stage.characters[_selected]["hat"] = stage.HAT_OPTIONS[idx]
+	stage.characters[_selected]["hat"] = ids[idx]
 	stage.queue_redraw()
 	_refresh_character_preview()
 	stage.save_config()
@@ -1563,9 +1892,10 @@ func _on_hat_selected(idx: int) -> void:
 func _on_accessory_selected(idx: int) -> void:
 	if _loading or _selected < 0 or _selected >= stage.characters.size():
 		return
-	if idx < 0 or idx >= stage.ACCESSORY_OPTIONS.size():
+	var ids: Array[String] = stage.accessory_keys()
+	if idx < 0 or idx >= ids.size():
 		return
-	stage.characters[_selected]["accessory"] = stage.ACCESSORY_OPTIONS[idx]
+	stage.characters[_selected]["accessory"] = ids[idx]
 	stage.queue_redraw()
 	_refresh_character_preview()
 	stage.save_config()

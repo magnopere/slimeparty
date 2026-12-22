@@ -43,7 +43,8 @@ func _draw() -> void:
 		var acc_tex: Texture2D = stage._accessory_texture(acc_kind) if acc_kind != "" else null
 		if acc_tex != null:
 			var ps: float = 6.0 * float(c.get("accessory_scale", 1.0))
-			var acc_size := Vector2(acc_tex.get_width() * ps, acc_tex.get_height() * ps)
+			var afit: float = stage._cosmetic_draw_scale(acc_tex)
+			var acc_size := Vector2(acc_tex.get_width() * ps * afit, acc_tex.get_height() * ps * afit)
 			var acc_center := Vector2(
 				w * 0.5 + dir * (float(c.get("accessory_x", 0.5)) - 0.5) * w,
 				float(c.get("accessory_y", 0.42)) * h
@@ -54,7 +55,8 @@ func _draw() -> void:
 		var hat_tex: Texture2D = stage._hat_texture(hat_kind) if hat_kind != "" else null
 		if hat_tex != null:
 			var ps: float = 6.0 * float(c.get("hat_scale", 1.0))
-			var hat_size := Vector2(hat_tex.get_width() * ps, hat_tex.get_height() * ps)
+			var hfit: float = stage._cosmetic_draw_scale(hat_tex)
+			var hat_size := Vector2(hat_tex.get_width() * ps * hfit, hat_tex.get_height() * ps * hfit)
 			var hat_anchor := Vector2(
 				w * 0.5 + dir * (float(c.get("hat_x", 0.5)) - 0.5) * w,
 				float(c.get("hat_y", 0.12)) * h
@@ -71,7 +73,8 @@ func _draw() -> void:
 		var acc_kind := str(c.get("accessory", ""))
 		var acc_tex: Texture2D = stage._accessory_texture(acc_kind) if acc_kind != "" else null
 		if acc_tex != null:
-			var acc_size := Vector2(acc_tex.get_width() * 6.0, acc_tex.get_height() * 6.0)
+			var afit: float = stage._cosmetic_draw_scale(acc_tex)
+			var acc_size := Vector2(acc_tex.get_width() * 6.0 * afit, acc_tex.get_height() * 6.0 * afit)
 			var acc_center := Vector2(w * 0.5, 4.0 * 6.0 + acc_size.y * 0.5)
 			accessory = {"tex": acc_tex, "center": acc_center, "size": acc_size, "centered": true}
 			bounds = bounds.merge(Rect2(Vector2((w - acc_size.x) * 0.5, 4.0 * 6.0), acc_size))
@@ -83,7 +86,8 @@ func _draw() -> void:
 				drop = 4.0
 			elif hat_kind == "gibus":
 				drop = 5.0
-			var hat_size := Vector2(hat_tex.get_width() * 6.0, hat_tex.get_height() * 6.0)
+			var hfit: float = stage._cosmetic_draw_scale(hat_tex)
+			var hat_size := Vector2(hat_tex.get_width() * 6.0 * hfit, hat_tex.get_height() * 6.0 * hfit)
 			var hat_anchor := Vector2(w * 0.5, drop * 6.0)
 			hat = {"tex": hat_tex, "center": hat_anchor, "size": hat_size, "centered": false}
 			bounds = bounds.merge(Rect2(Vector2((w - hat_size.x) * 0.5, hat_anchor.y - hat_size.y), hat_size))

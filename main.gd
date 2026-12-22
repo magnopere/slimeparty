@@ -30,6 +30,7 @@ const MAX_STAGE_WINDOW_SIZE := Vector2i(7680, 4320)
 const STREAM_FPS_OPTIONS: Array[int] = [30, 60]
 const DEFAULT_STREAM_NAME := "Slime Party"
 const STREAM_EXTENSION_PATH := "res://addons/spectator_stream_exporter/spectator_stream_exporter.gdextension"
+const TARGET_FPS := 60
 const BACKGROUND_MODES: Array[String] = ["solid", "animated", "image"]
 const BACKGROUND_MODE_LABELS: Array[String] = ["Solid color", "Animated", "Custom image"]
 const BACKGROUND_ENVIRONMENTS: Array[String] = ["sky", "space"]
@@ -275,6 +276,12 @@ var _slime_file_target := "sprite"
 
 
 func _ready() -> void:
+	# Run the stage without vsync and cap it at 60 FPS. Godot's Wayland backend
+	# otherwise suspends rendering when the window is hidden (no frame callbacks),
+	# which starves the off-screen stream viewport while the stage is on another
+	# workspace. The frame cap keeps the uncapped loop from burning GPU.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = TARGET_FPS
 	rng.seed = 20261220
 	get_window().title = "Slime Party Stage"
 	get_window().borderless = true
@@ -1398,9 +1405,12 @@ func _process(delta: float) -> void:
 		_stream_restart_timer = maxf(0.0, _stream_restart_timer - delta)
 		if _stream_restart_timer == 0.0 and stream_exporter != null and _stream_available:
 			if bool(stream_exporter.get("active")) and stream_error_text == "":
-				stream_status = "Restarting stream..."
-				_sync_stream_panels()
-				stream_exporter.restart()
+				if stream_exporter.has_method("resize"):
+					stream_exporter.resize()
+				else:
+					stream_status = "Restarting stream..."
+					_sync_stream_panels()
+					stream_exporter.restart()
 	if stage_view != null:
 		stage_view.queue_redraw()
 	queue_redraw()

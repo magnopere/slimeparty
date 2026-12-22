@@ -1,0 +1,186 @@
+diff --git a/src/backends/i_stream_backend.h b/src/backends/i_stream_backend.h
+index c7439b8..82e27d2 100644
+--- a/src/backends/i_stream_backend.h
++++ b/src/backends/i_stream_backend.h
+@@ -41,6 +41,15 @@ public:
+ 
+     virtual bool wants_frames() const { return true; }
+ 
++    // Change the stream dimensions without destroying the underlying transport
++    // (and therefore without disconnecting consumers). Returns false when the
++    // backend cannot resize in place; the node then falls back to restart().
++    virtual bool resize(uint32_t width, uint32_t height) {
++        (void)width;
++        (void)height;
++        return false;
++    }
++
+     virtual const char *name() const = 0;
+ };
+ 
+diff --git a/src/backends/null_backend.cpp b/src/backends/null_backend.cpp
+index a0258cc..a69daad 100644
+--- a/src/backends/null_backend.cpp
++++ b/src/backends/null_backend.cpp
+@@ -37,4 +37,15 @@ bool NullBackend::push_frame(const ExportedFrame &frame) {
+     return true;
+ }
+ 
++bool NullBackend::resize(uint32_t width, uint32_t height) {
++    if (!m_started) {
++        return false;
++    }
++    m_config.width = width;
++    m_config.height = height;
++    UtilityFunctions::print(String("[NullBackend] resize to ") +
++                            String::num_int64(width) + "x" + String::num_int64(height));
++    return true;
++}
++
+ } // namespace spectator
+diff --git a/src/backends/null_backend.h b/src/backends/null_backend.h
+index e057c3c..fef7b79 100644
+--- a/src/backends/null_backend.h
++++ b/src/backends/null_backend.h
+@@ -9,6 +9,7 @@ public:
+     bool start(const StreamConfig &config, const BackendCallbacks &callbacks) override;
+     void stop() override;
+     bool push_frame(const ExportedFrame &frame) override;
++    bool resize(uint32_t width, uint32_t height) override;
+     const char *name() const override { return "null"; }
+ 
+ private:
+diff --git a/src/backends/pipewire_backend.cpp b/src/backends/pipewire_backend.cpp
+index a52388f..1682a8a 100644
+--- a/src/backends/pipewire_backend.cpp
++++ b/src/backends/pipewire_backend.cpp
+@@ -253,6 +253,54 @@ void PipeWireBackend::stop() {
+     m_pending_queue.clear();
+ }
+ 
++bool PipeWireBackend::resize(uint32_t width, uint32_t height) {
++    if (!m_started.load() || !m_loop || !m_stream) {
++        return false;
++    }
++    if (width == 0 || height == 0) {
++        return false;
++    }
++    if (width == m_config.width && height == m_config.height) {
++        return true;
++    }
++
++    uint8_t buffer[4096];
++    struct spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
++    struct spa_rectangle size = SPA_RECTANGLE(width, height);
++    struct spa_fraction framerate = SPA_FRACTION(60, 1);
++    const struct spa_pod *params[1];
++    params[0] = (const struct spa_pod *)spa_pod_builder_add_object(
++            &b,
++            SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
++            SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
++            SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
++            SPA_FORMAT_VIDEO_format, SPA_POD_Id(SPA_VIDEO_FORMAT_BGRA),
++            SPA_FORMAT_VIDEO_size, SPA_POD_Rectangle(&size),
++            SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(&framerate));
++
++    {
++        std::lock_guard<std::mutex> lock(m_pending_mutex);
++        m_negotiated = false;
++        m_pending_queue.clear();
++    }
++
++    pw_thread_loop_lock(m_loop);
++    m_config.width = width;
++    m_config.height = height;
++    int res = pw_stream_update_params(m_stream, params, 1);
++    pw_thread_loop_unlock(m_loop);
++
++    if (res < 0) {
++        report_error(false, std::string("pw_stream_update_params(EnumFormat) failed: ") + spa_strerror(res));
++        return false;
++    }
++    if (debug_log_enabled()) {
++        UtilityFunctions::print(String("[PipeWireBackend] resized to ") +
++                                String::num_int64(width) + "x" + String::num_int64(height));
++    }
++    return true;
++}
++
+ bool PipeWireBackend::push_frame(const ExportedFrame &frame) {
+     if (!m_started.load()) {
+         return false;
+diff --git a/src/backends/pipewire_backend.h b/src/backends/pipewire_backend.h
+index 4ba6eb1..7c6c19c 100644
+--- a/src/backends/pipewire_backend.h
++++ b/src/backends/pipewire_backend.h
+@@ -28,6 +28,7 @@ public:
+     bool start(const StreamConfig &config, const BackendCallbacks &callbacks) override;
+     void stop() override;
+     bool push_frame(const ExportedFrame &frame) override;
++    bool resize(uint32_t width, uint32_t height) override;
+     bool wants_frames() const override { return m_started.load() && m_have_consumer.load() && m_negotiated.load(); }
+     const char *name() const override { return "pipewire"; }
+ 
+diff --git a/src/spectator_stream_exporter.cpp b/src/spectator_stream_exporter.cpp
+index ac8dc7e..bb8774b 100644
+--- a/src/spectator_stream_exporter.cpp
++++ b/src/spectator_stream_exporter.cpp
+@@ -69,6 +69,7 @@ void SpectatorStreamExporter::_bind_methods() {
+     ClassDB::bind_method(D_METHOD("is_active"), &SpectatorStreamExporter::is_active);
+     ClassDB::bind_method(D_METHOD("set_target_fps", "fps"), &SpectatorStreamExporter::set_target_fps);
+     ClassDB::bind_method(D_METHOD("get_target_fps"), &SpectatorStreamExporter::get_target_fps);
++    ClassDB::bind_method(D_METHOD("resize"), &SpectatorStreamExporter::resize);
+     ClassDB::bind_method(D_METHOD("restart"), &SpectatorStreamExporter::restart);
+ 
+     ClassDB::bind_method(D_METHOD("_on_backend_started"), &SpectatorStreamExporter::_on_backend_started);
+@@ -138,6 +139,38 @@ void SpectatorStreamExporter::restart() {
+     }
+ }
+ 
++void SpectatorStreamExporter::resize() {
++    if (!m_active || !m_engaged || !m_backend) {
++        return;
++    }
++
++    Node *node = get_node_or_null(m_target_viewport_path);
++    SubViewport *sub = Object::cast_to<SubViewport>(node);
++    if (!sub) {
++        return;
++    }
++    Vector2i size = sub->get_size();
++    if (size.x <= 0 || size.y <= 0) {
++        return;
++    }
++
++    uint32_t width = (uint32_t)size.x;
++    uint32_t height = (uint32_t)size.y;
++    if (width == m_last_width && height == m_last_height) {
++        return;
++    }
++
++    if (m_backend->resize(width, height)) {
++        m_last_width = width;
++        m_last_height = height;
++        debug_log("resized");
++        return;
++    }
++
++    // The backend cannot renegotiate in place: preserve the old behavior.
++    restart();
++}
++
+ bool SpectatorStreamExporter::engage() {
+     if (m_engaged) {
+         return true;
+diff --git a/src/spectator_stream_exporter.h b/src/spectator_stream_exporter.h
+index 2e419da..1395546 100644
+--- a/src/spectator_stream_exporter.h
++++ b/src/spectator_stream_exporter.h
+@@ -39,6 +39,7 @@ public:
+     void set_target_fps(int p_fps);
+     int get_target_fps() const;
+ 
++    void resize();
+     void restart();
+ 
+ protected:

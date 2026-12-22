@@ -891,7 +891,7 @@ func _build() -> void:
 	_stream_tab.add_child(stream_size_hint)
 
 	var stream_hint := Label.new()
-	stream_hint.text = "Linux: OBS receives this source through the obs-pwvideo plugin (PipeWire Video)."
+	stream_hint.text = "Linux: in OBS, add a Video Capture Device (PipeWire) source and pick Slime Party."
 	stream_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stream_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stream_tab.add_child(stream_hint)

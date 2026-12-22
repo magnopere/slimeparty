@@ -6,7 +6,7 @@
 
 The stage window is intended to be captured in OBS (or another recorder) and keyed out, leaving the characters over whatever is behind them. Its background can be a solid chroma-key color (green, blue, magenta, black, or custom), an animated environment (sky with clouds or space with stars), or a custom image.
 
-On Linux, Slime Party can also publish a transparent, stage-only video stream over PipeWire. OBS receives it through the `obs-pwvideo` plugin as a **PipeWire Video** source, so the background and window UI are left out without chroma keying.
+On Linux, Slime Party can also publish a transparent, stage-only video stream over PipeWire. OBS receives it through its built-in **Video Capture Device (PipeWire)** source, so the background and window UI are left out without chroma keying.
 
 - **Version:** 0.42 (alpha — not yet released)
 - **Changelog:** [CHANGELOG.md](../CHANGELOG.md)
@@ -89,7 +89,9 @@ The stage world is rendered into its own transparent viewport, which is both sho
 
 The stream is enabled by default and can be turned off in the **Output** tab. It starts at launch when enabled; data is only read back and sent while a receiver is connected. The stream size follows the stage window, and the frame rate is capped at 30 or 60 FPS.
 
-On Linux, OBS needs the [obs-pwvideo](https://github.com/hoshinolina/obs-pwvideo) plugin (available in the AUR as `obs-pwvideo`). In OBS, add a **PipeWire Video** source and choose the Slime Party stream name (default **Slime Party**). The source is transparent; no chroma key filter is needed. The older window-capture + chroma-key workflow still works.
+Slime Party runs with vsync disabled and caps itself at 60 FPS; this keeps the stream updating while the stage window is hidden on Wayland compositors that do not force hidden windows to suspend.
+
+On Linux, use OBS's built-in **Video Capture Device (PipeWire)** source. Add that source and choose the Slime Party stream name (default **Slime Party**) as the device. The source is transparent; no chroma key filter is needed. The older window-capture + chroma-key workflow still works.
 
 The bundled addon also supports Windows (Spout2) and macOS (Syphon), but only the Linux binaries are included in this release; Windows and macOS stream output are not enabled yet. Stream output requires a Vulkan-capable GPU (the project uses Godot's Mobile renderer).
 

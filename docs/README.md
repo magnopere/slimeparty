@@ -87,7 +87,7 @@ The panel can be hidden with F1 from the stage or with its title bar X (labelled
 
 The stage world is rendered into its own transparent viewport, which is both shown in the stage window and published as the stream. The stage window still shows the background, the world, and the UI; the stream contains only the world: slimes, custom sprites, hats and accessories, name tags, speech bubbles, announcements, boxes, balls, and party-mode effects. The background, the in-stage control panel, the conductor, dialogs, the context menu, the welcome and About splashes, and the resize grip stay out of the stream. Detached control and conductor windows are separate windows and are never part of the stage.
 
-The stream is enabled by default and can be turned off in the **Output** tab. It starts at launch when enabled; data is only read back and sent while a receiver is connected. The stream size follows the stage window, and the frame rate is capped at 30 or 60 FPS.
+The stream is enabled by default and can be turned off in the **Output** tab. It starts at launch when enabled; data is only read back and sent while a receiver is connected. The preferred stream size follows the stage window, and the frame rate is capped at 30 or 60 FPS. OBS's PipeWire camera source keeps the resolution selected for the source, so while it is attached the stage is scaled into the existing stream size; reselect the source's format (or re-add the source) after resizing to change the stream resolution.
 
 Slime Party runs with vsync disabled and caps itself at 60 FPS; this keeps the stream updating while the stage window is hidden on Wayland compositors that do not force hidden windows to suspend.
 

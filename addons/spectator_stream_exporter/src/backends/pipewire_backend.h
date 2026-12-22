@@ -66,6 +66,8 @@ private:
 
     std::mutex m_pending_mutex;
     std::deque<PendingFrame> m_pending_queue;
+    uint32_t m_advertised_width = 0;
+    uint32_t m_advertised_height = 0;
     uint32_t m_negotiated_format = 0;
     uint32_t m_negotiated_width = 0;
     uint32_t m_negotiated_height = 0;

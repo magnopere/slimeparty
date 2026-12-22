@@ -1,5 +1,6 @@
 #include "pipewire_backend.h"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -53,32 +54,113 @@ const char *video_format_name(uint32_t format) {
 
 void convert_rgba(const uint8_t *src, uint32_t src_width, uint32_t src_height,
                   uint8_t *dst, uint32_t dst_width, uint32_t dst_height, uint32_t format) {
-    const uint32_t copy_width = src_width < dst_width ? src_width : dst_width;
-    const uint32_t copy_height = src_height < dst_height ? src_height : dst_height;
     const size_t src_stride = (size_t)src_width * 4;
     const size_t dst_stride = (size_t)dst_width * 4;
     const bool swap_rb = format == SPA_VIDEO_FORMAT_BGRA || format == SPA_VIDEO_FORMAT_BGRx;
 
-    if (copy_width != dst_width || copy_height != dst_height) {
-        std::memset(dst, 0, dst_stride * dst_height);
+    if (src_width == dst_width && src_height == dst_height) {
+        for (uint32_t y = 0; y < src_height; y++) {
+            const uint8_t *s = src + y * src_stride;
+            uint8_t *d = dst + y * dst_stride;
+            if (!swap_rb) {
+                std::memcpy(d, s, (size_t)src_width * 4);
+                continue;
+            }
+            for (uint32_t x = 0; x < src_width; x++) {
+                d[0] = s[2];
+                d[1] = s[1];
+                d[2] = s[0];
+                d[3] = s[3];
+                s += 4;
+                d += 4;
+            }
+        }
+        return;
     }
 
-    for (uint32_t y = 0; y < copy_height; y++) {
-        const uint8_t *s = src + y * src_stride;
-        uint8_t *d = dst + y * dst_stride;
-        if (!swap_rb) {
-            std::memcpy(d, s, (size_t)copy_width * 4);
-            continue;
+    // A consumer (notably OBS's PipeWire camera source) can pin the stream to
+    // a different size than the stage viewport. Keep the whole stage visible by
+    // letterboxing it into the negotiated size with nearest-neighbor scaling.
+    std::memset(dst, 0, dst_stride * dst_height);
+    if (src_width == 0 || src_height == 0) {
+        return;
+    }
+
+    uint32_t scaled_width;
+    uint32_t scaled_height;
+    if ((uint64_t)dst_width * src_height <= (uint64_t)dst_height * src_width) {
+        scaled_width = dst_width;
+        scaled_height = (uint32_t)(((uint64_t)src_height * dst_width + src_width / 2) / src_width);
+        if (scaled_height == 0) {
+            scaled_height = 1;
         }
-        for (uint32_t x = 0; x < copy_width; x++) {
-            d[0] = s[2];
-            d[1] = s[1];
-            d[2] = s[0];
-            d[3] = s[3];
-            s += 4;
-            d += 4;
+        scaled_height = std::min(scaled_height, dst_height);
+    } else {
+        scaled_height = dst_height;
+        scaled_width = (uint32_t)(((uint64_t)src_width * dst_height + src_height / 2) / src_height);
+        if (scaled_width == 0) {
+            scaled_width = 1;
+        }
+        scaled_width = std::min(scaled_width, dst_width);
+    }
+
+    const uint32_t off_x = (dst_width - scaled_width) / 2;
+    const uint32_t off_y = (dst_height - scaled_height) / 2;
+    for (uint32_t y = 0; y < scaled_height; y++) {
+        const uint32_t sy = std::min(src_height - 1, (uint32_t)(((uint64_t)y * src_height) / scaled_height));
+        const uint8_t *s_row = src + (size_t)sy * src_stride;
+        uint8_t *d_row = dst + (size_t)(off_y + y) * dst_stride + (size_t)off_x * 4;
+        for (uint32_t x = 0; x < scaled_width; x++) {
+            const uint32_t sx = std::min(src_width - 1, (uint32_t)(((uint64_t)x * src_width) / scaled_width));
+            const uint8_t *s = s_row + (size_t)sx * 4;
+            uint8_t *d = d_row + (size_t)x * 4;
+            if (swap_rb) {
+                d[0] = s[2];
+                d[1] = s[1];
+                d[2] = s[0];
+                d[3] = s[3];
+            } else {
+                d[0] = s[0];
+                d[1] = s[1];
+                d[2] = s[2];
+                d[3] = s[3];
+            }
         }
     }
+}
+
+void build_enum_formats(struct spa_pod_builder *builder, uint32_t width, uint32_t height,
+                        const struct spa_pod *params[2]) {
+    // First offer the current stage size as a fixed format. A flexible consumer
+    // (pipewiresrc without caps, for example) picks this and stays at the
+    // stage's size. Second, offer a wide range as a fallback: OBS's built-in
+    // PipeWire camera source pins the resolution it selected for the source, so
+    // forcing only one size turns a resize into "no more input formats".
+    struct spa_rectangle size = SPA_RECTANGLE(width, height);
+    struct spa_fraction framerate = SPA_FRACTION(60, 1);
+    params[0] = (const struct spa_pod *)spa_pod_builder_add_object(
+            builder,
+            SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
+            SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
+            SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
+            SPA_FORMAT_VIDEO_format, SPA_POD_Id(SPA_VIDEO_FORMAT_BGRA),
+            SPA_FORMAT_VIDEO_size, SPA_POD_Rectangle(&size),
+            SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(&framerate));
+
+    struct spa_rectangle preferred = SPA_RECTANGLE(width, height);
+    struct spa_rectangle minimum = SPA_RECTANGLE(1, 1);
+    struct spa_rectangle maximum = SPA_RECTANGLE(8192, 4320);
+    struct spa_fraction preferred_fps = SPA_FRACTION(60, 1);
+    struct spa_fraction min_fps = SPA_FRACTION(1, 1);
+    struct spa_fraction max_fps = SPA_FRACTION(240, 1);
+    params[1] = (const struct spa_pod *)spa_pod_builder_add_object(
+            builder,
+            SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
+            SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
+            SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
+            SPA_FORMAT_VIDEO_format, SPA_POD_Id(SPA_VIDEO_FORMAT_BGRA),
+            SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(&preferred, &minimum, &maximum),
+            SPA_FORMAT_VIDEO_framerate, SPA_POD_CHOICE_RANGE_Fraction(&preferred_fps, &min_fps, &max_fps));
 }
 
 void log_pod_line(struct spa_debug_context *, const char *fmt, ...) {
@@ -182,18 +264,11 @@ bool PipeWireBackend::start(const StreamConfig &config, const BackendCallbacks &
 
     uint8_t buffer[4096];
     struct spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
-    struct spa_rectangle size = SPA_RECTANGLE(m_config.width, m_config.height);
-    struct spa_fraction framerate = SPA_FRACTION(60, 1);
-    const struct spa_pod *params[1];
-    const uint32_t n_params = 1;
-    params[0] = (const struct spa_pod *)spa_pod_builder_add_object(
-            &b,
-            SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
-            SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
-            SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
-            SPA_FORMAT_VIDEO_format, SPA_POD_Id(SPA_VIDEO_FORMAT_BGRA),
-            SPA_FORMAT_VIDEO_size, SPA_POD_Rectangle(&size),
-            SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(&framerate));
+    const struct spa_pod *params[2];
+    const uint32_t n_params = 2;
+    m_advertised_width = m_config.width;
+    m_advertised_height = m_config.height;
+    build_enum_formats(&b, m_advertised_width, m_advertised_height, params);
     log_advertised_pods(params, n_params);
 
     std::memset(&m_stream_listener, 0, sizeof(m_stream_listener));
@@ -260,23 +335,33 @@ bool PipeWireBackend::resize(uint32_t width, uint32_t height) {
     if (width == 0 || height == 0) {
         return false;
     }
-    if (width == m_config.width && height == m_config.height) {
+    if (width == m_config.width && height == m_config.height &&
+        width == m_advertised_width && height == m_advertised_height) {
+        return true;
+    }
+
+    // Never renegotiate while a consumer is attached. OBS's PipeWire camera
+    // source pins the resolution it selected, so changing our advertised
+    // format to a new single size fails negotiation with "no more input
+    // formats". Record the stage size for the next negotiation and keep the
+    // current stream alive; frames are letterboxed into the negotiated format.
+    if (m_have_consumer.load()) {
+        pw_thread_loop_lock(m_loop);
+        m_config.width = width;
+        m_config.height = height;
+        pw_thread_loop_unlock(m_loop);
+        if (debug_log_enabled()) {
+            UtilityFunctions::print(String("[PipeWireBackend] resize to ") +
+                                    String::num_int64(width) + "x" + String::num_int64(height) +
+                                    " deferred while a consumer is attached");
+        }
         return true;
     }
 
     uint8_t buffer[4096];
     struct spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
-    struct spa_rectangle size = SPA_RECTANGLE(width, height);
-    struct spa_fraction framerate = SPA_FRACTION(60, 1);
-    const struct spa_pod *params[1];
-    params[0] = (const struct spa_pod *)spa_pod_builder_add_object(
-            &b,
-            SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
-            SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
-            SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
-            SPA_FORMAT_VIDEO_format, SPA_POD_Id(SPA_VIDEO_FORMAT_BGRA),
-            SPA_FORMAT_VIDEO_size, SPA_POD_Rectangle(&size),
-            SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(&framerate));
+    const struct spa_pod *params[2];
+    build_enum_formats(&b, width, height, params);
 
     {
         std::lock_guard<std::mutex> lock(m_pending_mutex);
@@ -284,10 +369,15 @@ bool PipeWireBackend::resize(uint32_t width, uint32_t height) {
         m_pending_queue.clear();
     }
 
+    int res = 0;
     pw_thread_loop_lock(m_loop);
     m_config.width = width;
     m_config.height = height;
-    int res = pw_stream_update_params(m_stream, params, 1);
+    res = pw_stream_update_params(m_stream, params, 2);
+    if (res >= 0) {
+        m_advertised_width = width;
+        m_advertised_height = height;
+    }
     pw_thread_loop_unlock(m_loop);
 
     if (res < 0) {
@@ -295,7 +385,7 @@ bool PipeWireBackend::resize(uint32_t width, uint32_t height) {
         return false;
     }
     if (debug_log_enabled()) {
-        UtilityFunctions::print(String("[PipeWireBackend] resized to ") +
+        UtilityFunctions::print(String("[PipeWireBackend] resized preferred format to ") +
                                 String::num_int64(width) + "x" + String::num_int64(height));
     }
     return true;
@@ -411,7 +501,7 @@ void PipeWireBackend::on_stream_param_changed(uint32_t id, const struct spa_pod 
                      " @ " + String::num_int64(info.framerate.num) + "/" + String::num_int64(info.framerate.denom) +
                      ", viewport is " + String::num_int64(m_config.width) + "x" + String::num_int64(m_config.height);
         if (!size_matches) {
-            msg += " (size MISMATCH, frames will be cropped/padded)";
+            msg += " (size MISMATCH, frames will be scaled to fit)";
         }
         UtilityFunctions::print(msg);
     }

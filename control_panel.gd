@@ -885,7 +885,7 @@ func _build() -> void:
 	stream_fps_row.add_child(_stream_fps_option)
 
 	var stream_size_hint := Label.new()
-	stream_size_hint.text = "Stream size follows the stage window."
+	stream_size_hint.text = "Stream size follows the stage window. OBS keeps the format selected for its source while attached; reselect it after resizing."
 	stream_size_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stream_size_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stream_tab.add_child(stream_size_hint)

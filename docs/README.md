@@ -104,7 +104,7 @@ The **Slime Party Conductor (detached)** window is a separate resizable window f
 
 - **Jump all:** adds an upward impulse to every character's current vertical velocity. It also affects characters already in the air, and stacks if pressed repeatedly.
 - **Test announcement:** fires the test announcement message at the top of the stage.
-- **Give superpowered:** gives one random character that does not already have it the **superpowered** buff. The character grows to 6× size with a bright gold outline and leaves up to three trailing afterimages as it moves, which fade quickly, and its hop speed and jump are doubled. An announcement says, for example, **Maple is now superpowered!**
+- **Give superpowered:** gives one random character that does not already have it the **superpowered** buff. The character grows to 3× size with a bright gold outline and leaves up to three trailing afterimages as it moves, which fade to gold and disappear quickly, and its hop speed and jump are doubled. An announcement says, for example, **Maple is now superpowered!**
 - **Party mode:** a toggle. While active it:
   - Temporarily overrides every character's accessory to sunglasses (without changing the saved accessories)
   - Projects five colored spotlight beams from the top of the stage (fairly opaque so they survive chroma keying)

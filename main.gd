@@ -158,7 +158,7 @@ const BUFF_SUPERPOWERED := "superpowered"
 const BUFF_DEFINITIONS: Dictionary = {
 	"superpowered": {
 		"name": "superpowered",
-		"scale_multiplier": 6.0,
+		"scale_multiplier": 3.0,
 		"speed_multiplier": 2.0,
 		"jump_multiplier": 2.0,
 		"outline_color": Color("ffd700"),
@@ -168,8 +168,11 @@ const BUFF_DEFINITIONS: Dictionary = {
 const AFTERIMAGE_COUNT := 3
 const AFTERIMAGE_EMIT_INTERVAL := 0.075
 const AFTERIMAGE_LIFETIME := 0.30
-const AFTERIMAGE_START_ALPHA := 0.80
-const AFTERIMAGE_MIN_SATURATION := 0.15
+const AFTERIMAGE_START_ALPHA := 0.85
+const AFTERIMAGE_FADE_POWER := 3.0
+const AFTERIMAGE_GOLD_MIX_RATE := 2.0
+const AFTERIMAGE_GOLD := Color("ffd700")
+const AFTERIMAGE_GOLD_STEPS := 8
 
 var rng := RandomNumberGenerator.new()
 var stage_view_mode := "windowed"
@@ -224,7 +227,7 @@ var _textures: Dictionary = {}
 var _slime_textures: Dictionary = {}
 var _hat_textures: Dictionary = {}
 var _accessory_textures: Dictionary = {}
-var _desaturated_textures: Dictionary = {}
+var _afterimage_textures: Dictionary = {}
 var _silhouette_textures: Dictionary = {}
 var custom_hats: Array[Dictionary] = []
 var custom_accessories: Array[Dictionary] = []
@@ -3604,15 +3607,16 @@ func texture_for(path: String) -> Texture2D:
 	return tex
 
 
-func _desaturated_texture(tex: Texture2D, saturation: float) -> Texture2D:
+func _afterimage_texture(tex: Texture2D, gold_mix: float) -> Texture2D:
 	if tex == null:
 		return null
-	var sat: float = clampf(saturation, 0.0, 1.0)
-	if sat >= 0.999:
+	var mix_value: float = clampf(gold_mix, 0.0, 1.0)
+	if mix_value <= 0.001:
 		return tex
-	var key := "%s|%.3f" % [str(tex.get_instance_id()), sat]
-	if _desaturated_textures.has(key):
-		return _desaturated_textures[key]
+	var level: int = clampi(int(round(mix_value * float(AFTERIMAGE_GOLD_STEPS))), 1, AFTERIMAGE_GOLD_STEPS)
+	var key := "%s|%d" % [str(tex.get_instance_id()), level]
+	if _afterimage_textures.has(key):
+		return _afterimage_textures[key]
 	var img := tex.get_image()
 	if img == null or img.is_empty():
 		return tex
@@ -3620,15 +3624,20 @@ func _desaturated_texture(tex: Texture2D, saturation: float) -> Texture2D:
 		if img.decompress() != OK:
 			return tex
 	img.convert(Image.FORMAT_RGBA8)
+	var mix: float = float(level) / float(AFTERIMAGE_GOLD_STEPS)
 	for y in img.get_height():
 		for x in img.get_width():
 			var col: Color = img.get_pixel(x, y)
 			if col.a <= 0.0:
 				continue
-			var gray: float = col.r * 0.299 + col.g * 0.587 + col.b * 0.114
-			img.set_pixel(x, y, Color(lerpf(gray, col.r, sat), lerpf(gray, col.g, sat), lerpf(gray, col.b, sat), col.a))
+			img.set_pixel(x, y, Color(
+				lerpf(col.r, AFTERIMAGE_GOLD.r, mix),
+				lerpf(col.g, AFTERIMAGE_GOLD.g, mix),
+				lerpf(col.b, AFTERIMAGE_GOLD.b, mix),
+				col.a
+			))
 	var out := ImageTexture.create_from_image(img)
-	_desaturated_textures[key] = out
+	_afterimage_textures[key] = out
 	return out
 
 
@@ -3900,7 +3909,7 @@ func _cosmetic_draw_scale(tex: Texture2D) -> float:
 func _invalidate_cosmetic_textures() -> void:
 	_hat_textures.clear()
 	_accessory_textures.clear()
-	_desaturated_textures.clear()
+	_afterimage_textures.clear()
 	_silhouette_textures.clear()
 
 

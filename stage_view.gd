@@ -205,12 +205,12 @@ func _draw_character_texture(tex: Texture2D, rect: Rect2, origin: Vector2, xform
 	if tex == null:
 		return
 	var alpha: float = float(style.get("alpha", 1.0))
-	var saturation: float = float(style.get("saturation", 1.0))
+	var gold_mix: float = float(style.get("gold_mix", 0.0))
 	var outline_color: Color = style.get("outline", Color(0.0, 0.0, 0.0, 0.0))
 	var outline_size: float = float(style.get("outline_size", 0.0))
 	var draw_tex: Texture2D = tex
-	if saturation < 0.999 and stage != null:
-		draw_tex = stage._desaturated_texture(tex, saturation)
+	if gold_mix > 0.001 and stage != null:
+		draw_tex = stage._afterimage_texture(tex, gold_mix)
 	if alpha <= 0.0:
 		return
 	draw_set_transform(origin, 0.0, xform_scale)
@@ -321,16 +321,15 @@ func _draw_character(c: Dictionary, ground_y: float) -> float:
 		for ghost in trail:
 			var age: float = float(ghost.get("age", 0.0))
 			var t: float = clampf(age / stage.AFTERIMAGE_LIFETIME, 0.0, 1.0)
-			var alpha: float = stage.AFTERIMAGE_START_ALPHA * (1.0 - t)
+			var alpha: float = stage.AFTERIMAGE_START_ALPHA * (1.0 - pow(t, stage.AFTERIMAGE_FADE_POWER))
 			if alpha <= 0.0:
 				continue
-			var sat: float = lerpf(1.0, stage.AFTERIMAGE_MIN_SATURATION, t)
 			_draw_character_body(c, ground_y, {
 				"x_offset": float(ghost["x"]) - float(c["x"]),
 				"y_offset": float(ghost["y"]) - float(c["y"]),
 				"dir": float(ghost.get("dir", c["dir"])),
 				"alpha": alpha,
-				"saturation": sat,
+				"gold_mix": minf(1.0, t * stage.AFTERIMAGE_GOLD_MIX_RATE),
 			})
 	var outline: Color = stage._character_outline_color(c)
 	return _draw_character_body(c, ground_y, {

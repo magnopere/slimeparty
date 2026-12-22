@@ -10,11 +10,46 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	if is_visible_in_tree():
+		queue_redraw()
 
 
 func set_character(index: int) -> void:
 	character_index = index
 	queue_redraw()
+
+
+func _expression_flags(c: Dictionary) -> Dictionary:
+	var ouch: bool = bool(stage.exit_hover) or float(c.get("ouch_left", 0.0)) > 0.0
+	var happy: bool = float(c.get("happy_left", 0.0)) > 0.0 and not ouch
+	var blink: bool = float(c.get("blink_left", 0.0)) > 0.0 and not ouch and not happy
+	return {"ouch": ouch, "happy": happy, "blink": blink}
+
+
+func _preview_body_texture(c: Dictionary, expr: Dictionary) -> Texture2D:
+	var ouch: bool = bool(expr["ouch"])
+	var happy: bool = bool(expr["happy"])
+	var blink: bool = bool(expr["blink"])
+	var tex: Texture2D = stage.texture_for(str(c.get("sprite", "")))
+	if tex == null:
+		return stage._slime_texture(c["body"], blink, ouch, happy)
+	if ouch and bool(c.get("sprite_ouch_on", false)):
+		var ouch_tex: Texture2D = stage.texture_for(str(c.get("sprite_ouch", "")))
+		if ouch_tex != null:
+			return ouch_tex
+	elif happy and bool(c.get("sprite_happy_on", false)):
+		var happy_tex: Texture2D = stage.texture_for(str(c.get("sprite_happy", "")))
+		if happy_tex != null:
+			return happy_tex
+	elif blink and bool(c.get("sprite_blink_on", false)):
+		var blink_tex: Texture2D = stage.texture_for(str(c.get("sprite_blink", "")))
+		if blink_tex != null:
+			return blink_tex
+	return tex
 
 
 func _draw() -> void:
@@ -24,22 +59,24 @@ func _draw() -> void:
 		return
 	var c: Dictionary = stage.characters[character_index]
 	var dir: float = -1.0 if float(c.get("dir", 1.0)) < 0.0 else 1.0
+	var expr: Dictionary = _expression_flags(c)
 	var inner := Rect2(Vector2(10.0, 10.0), size - Vector2(20.0, 20.0))
 	if inner.size.x <= 1.0 or inner.size.y <= 1.0:
 		return
-	var body_tex: Texture2D = stage.texture_for(str(c.get("sprite", "")))
+	var has_custom_sprite: bool = stage.texture_for(str(c.get("sprite", ""))) != null
+	var body_tex: Texture2D = _preview_body_texture(c, expr)
 	var body_size: Vector2
 	var body_center: Vector2
 	var bounds: Rect2
 	var accessory := {}
 	var hat := {}
-	if body_tex != null:
+	if has_custom_sprite and body_tex != null:
 		var h := 112.0
 		var w: float = h * float(body_tex.get_width()) / maxf(1.0, float(body_tex.get_height()))
 		body_size = Vector2(w, h)
 		body_center = Vector2(w * 0.5, h * 0.5)
 		bounds = Rect2(Vector2.ZERO, body_size)
-		var acc_kind := str(c.get("accessory", ""))
+		var acc_kind := "sunglasses" if stage.party_mode_active else str(c.get("accessory", ""))
 		var acc_tex: Texture2D = stage._accessory_texture(acc_kind) if acc_kind != "" else null
 		if acc_tex != null:
 			var ps: float = 6.0 * float(c.get("accessory_scale", 1.0))
@@ -66,11 +103,10 @@ func _draw() -> void:
 	else:
 		var w: float = stage.SLIME_W * 6.0
 		var h: float = stage.SLIME_H * 6.0
-		body_tex = stage._slime_texture(c["body"], false, false, false)
 		body_size = Vector2(w, h)
 		body_center = Vector2(w * 0.5, h * 0.5)
 		bounds = Rect2(Vector2.ZERO, body_size)
-		var acc_kind := str(c.get("accessory", ""))
+		var acc_kind := "sunglasses" if stage.party_mode_active else str(c.get("accessory", ""))
 		var acc_tex: Texture2D = stage._accessory_texture(acc_kind) if acc_kind != "" else null
 		if acc_tex != null:
 			var afit: float = stage._cosmetic_draw_scale(acc_tex)

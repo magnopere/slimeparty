@@ -543,9 +543,9 @@ func _apply_stream_state() -> void:
 		stream_status = "Stream output needs the Mobile or Forward+ renderer."
 		_sync_stream_panels()
 		return
-	stream_exporter.stream_name = stream_name
 	stream_exporter.target_fps = stream_fps
 	if not bool(stream_exporter.get("active")):
+		stream_exporter.stream_name = stream_name
 		stream_status = "Starting stream..."
 		stream_error_text = ""
 		stream_exporter.set("active", true)
@@ -555,19 +555,20 @@ func _apply_stream_state() -> void:
 func _apply_stream_exporter_settings() -> void:
 	if stream_exporter == null or not _stream_available:
 		return
-	var name_changed := str(stream_exporter.get("stream_name")) != stream_name
-	stream_exporter.stream_name = stream_name
 	stream_exporter.target_fps = stream_fps
-	if name_changed and bool(stream_exporter.get("active")):
-		stream_status = "Restarting stream..."
-		stream_exporter.restart()
+	if not bool(stream_exporter.get("active")):
+		stream_exporter.stream_name = stream_name
 	_apply_stream_state()
 	if bool(stream_exporter.get("active")) and stream_error_text == "":
 		stream_status = _streaming_status()
+		_sync_stream_panels()
 
 
 func _streaming_status() -> String:
-	return "Streaming as %s (%d FPS)." % [stream_name, stream_fps]
+	var live_name := stream_name
+	if stream_exporter != null and _stream_available:
+		live_name = str(stream_exporter.get("stream_name"))
+	return "Streaming as %s (%d FPS)." % [live_name, stream_fps]
 
 
 func _on_stream_started() -> void:
@@ -616,12 +617,18 @@ func set_stream_name(new_name: String) -> void:
 	if stream_name == cleaned:
 		return
 	stream_name = cleaned
-	stream_error_text = ""
 	if stream_exporter != null and _stream_available:
-		stream_exporter.stream_name = stream_name
-		if bool(stream_exporter.get("active")):
-			stream_status = "Restarting stream..."
-			stream_exporter.restart()
+		if not bool(stream_exporter.get("active")):
+			stream_exporter.stream_name = stream_name
+			stream_error_text = ""
+		elif stream_error_text == "":
+			# Renaming a live stream would recreate the PipeWire node and
+			# disconnect an attached consumer (OBS). Apply the new name on the
+			# next stream start instead.
+			stream_status = _streaming_status()
+			_sync_stream_panels()
+	else:
+		stream_error_text = ""
 	save_config()
 
 

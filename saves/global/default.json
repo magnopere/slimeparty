@@ -14,6 +14,9 @@
   "speech_duration": 3.0,
   "speech_font": 0,
   "tag_font": 0,
+  "stream_enabled": true,
+  "stream_name": "Slime Party",
+  "stream_fps": 60,
   "characters": [
     {
       "name": "Slimey",

@@ -6,12 +6,14 @@
 
 The stage window is intended to be captured in OBS (or another recorder) and keyed out, leaving the characters over whatever is behind them. Its background can be a solid chroma-key color (green, blue, magenta, black, or custom), an animated environment (sky with clouds or space with stars), or a custom image.
 
+On Linux, Slime Party can also publish a transparent, stage-only video stream over PipeWire. OBS receives it through the `obs-pwvideo` plugin as a **PipeWire Video** source, so the background and window UI are left out without chroma keying.
+
 - **Version:** 0.42 (alpha — not yet released)
 - **Changelog:** [CHANGELOG.md](../CHANGELOG.md)
 - **By:** 2026 custom.fish
-- **Built with:** Godot 4.7.2 (GL Compatibility renderer)
+- **Built with:** Godot 4.7.2 (Mobile/Vulkan renderer)
 - **Style:** Windows 95-inspired control windows
-- **Platform:** Built and tested on Linux with Wayland; window behavior may vary by compositor.
+- **Platform:** Built and tested on Linux with Wayland; window behavior may vary by compositor. Direct stream output is currently Linux-only.
 
 ![Slime Party stage](screenshots/01-stage.png)
 
@@ -63,7 +65,7 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 
 ### Control panel
 
-The **Slime Party Controls (detached)** window is hidden at startup. Open it by pressing F1 or choosing **Open control panel (detached)** from the stage context menu. It is a resizable Win95-style panel with six main tabs. Its title bar has the close X with a `Hide (F1)` hint beside it, and F1 hides the window from the stage as well.
+The **Slime Party Controls (detached)** window is hidden at startup. Open it by pressing F1 or choosing **Open control panel (detached)** from the stage context menu. It is a resizable Win95-style panel with seven main tabs. Its title bar has the close X with a `Hide (F1)` hint beside it, and F1 hides the window from the stage as well.
 
 The same panel can be opened inside the stage from the context menu (**Open control panel**). It uses the same controls, has a title without “(detached)”, can be dragged by its title bar and resized with its corner grip inside the stage, and mirrors the detached window in real time. If the two ever disagree, the detached window is treated as the precedence copy.
 
@@ -76,9 +78,20 @@ The same panel can be opened inside the stage from the context menu (**Open cont
   - **Lines:** the global voice-line list editor.
   - **Settings:** bubble scale, bubble time, and speech font.
 - **Interface:** Render style — **Windowed** (default), **Full screen**, or **Borderless window full screen** — plus window width/height fields with Apply when windowed. The fields track manual grip resizes. These settings are session-only and are not saved to the config.
+- **Output:** enable or disable the direct stream output, set the stream name, choose a 30 or 60 FPS cap, and see the current stream status. The stream size follows the stage window.
 - **Import/Export:** save the current global settings and all character setups to a simple JSON file in `saves/global/`, or load a previously saved file. Saved global configs are listed in the tab — including the shipped `default.json` — clicking a file fills in its name, and double-clicking it loads it. Character-specific schemas are managed by the Characters → Import/Export subtab.
 
 The panel can be hidden with F1 from the stage or with its title bar X (labelled `Hide (F1)`).
+
+### Stream output
+
+The stage world is rendered into its own transparent viewport, which is both shown in the stage window and published as the stream. The stage window still shows the background, the world, and the UI; the stream contains only the world: slimes, custom sprites, hats and accessories, name tags, speech bubbles, announcements, boxes, balls, and party-mode effects. The background, the in-stage control panel, the conductor, dialogs, the context menu, the welcome and About splashes, and the resize grip stay out of the stream. Detached control and conductor windows are separate windows and are never part of the stage.
+
+The stream is enabled by default and can be turned off in the **Output** tab. It starts at launch when enabled; data is only read back and sent while a receiver is connected. The stream size follows the stage window, and the frame rate is capped at 30 or 60 FPS.
+
+On Linux, OBS needs the [obs-pwvideo](https://github.com/hoshinolina/obs-pwvideo) plugin (available in the AUR as `obs-pwvideo`). In OBS, add a **PipeWire Video** source and choose the Slime Party stream name (default **Slime Party**). The source is transparent; no chroma key filter is needed. The older window-capture + chroma-key workflow still works.
+
+The bundled addon also supports Windows (Spout2) and macOS (Syphon), but only the Linux binaries are included in this release; Windows and macOS stream output are not enabled yet. Stream output requires a Vulkan-capable GPU (the project uses Godot's Mobile renderer).
 
 ### Conductor
 
@@ -103,7 +116,7 @@ The About splash is a centered Win95-style dialog with a blue panel containing t
 
 ### Persistence
 
-Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes background mode/environment/image/fit, global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales. Party mode and physics state are transient. Interface settings (render style and window size) are session-only and are not saved; the stage opens windowed at 1280×720 each launch.
+Settings and character data are saved to `user://slimeparty_config.json` in the Godot user data directory (the machine-facing custom user dir `slimeparty`). This includes background mode/environment/image/fit, global settings, speech lines, character definitions, custom sprite paths, hats, accessories, attachment points, and scales, plus the stream output settings (enabled, stream name, and FPS cap). Party mode and physics state are transient. Interface settings (render style and window size) are session-only and are not saved; the stage opens windowed at 1280×720 each launch.
 
 When no user config exists yet, the app first loads `saves/global/default.json` (a normal `slimeparty-global` version 2 file) and saves it as the user config. It contains the animated Sky with clouds environment and one character: **Slimey**, red, wearing sunglasses. Later launches use the user config; to see the shipped default again, remove or rename the user config file, or load `default.json` from the Import/Export tab.
 
@@ -144,6 +157,7 @@ All screenshots are in [screenshots/](screenshots/). The sample custom sprite us
 | [20-interface-tab.png](screenshots/20-interface-tab.png) | Control panel Interface tab: render style and window size |
 | [21-in-stage-control-panel.png](screenshots/21-in-stage-control-panel.png) | Control panel opened inside the stage |
 | [22-in-stage-conductor.png](screenshots/22-in-stage-conductor.png) | Conductor opened inside the stage |
+| [23-output-tab.png](screenshots/23-output-tab.png) | Control panel, Output tab with the direct stream output enabled |
 
 ![Control panel with custom sprite attachments](screenshots/05-control-panel-characters.png)
 

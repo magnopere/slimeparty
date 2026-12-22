@@ -11,7 +11,7 @@ config/use_custom_user_dir=true
 config/custom_user_dir_name="slimeparty"
 config/icon="res://icon.png"
 run/main_scene="res://main.tscn"
-config/features=PackedStringArray("4.7", "GL Compatibility")
+config/features=PackedStringArray("4.7", "Mobile")
 
 [display]
 
@@ -25,8 +25,8 @@ window/subwindows/embed_subwindows=false
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
 environment/defaults/default_clear_color=Color(0, 1, 0, 1)
-anti_aliasing/quality/msaa_2d=2
+anti_aliasing/quality/msaa_2d=0
 textures/canvas_textures/default_texture_filter=0

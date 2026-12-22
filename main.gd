@@ -14,6 +14,7 @@ const AttachmentSelectorScript = preload("res://attachment_selector.gd")
 const AboutLogoScript = preload("res://about_logo.gd")
 const SkyEnvironmentScript = preload("res://sky_environment.gd")
 const SpaceEnvironmentScript = preload("res://space_environment.gd")
+const StageViewScript = preload("res://stage_view.gd")
 
 const KEY_PRESETS: Array[Color] = [
 	Color(0.0, 1.0, 0.0),   # green
@@ -26,6 +27,9 @@ const STAGE_VIEW_MODE_LABELS: Array[String] = ["Windowed", "Full screen", "Borde
 const DEFAULT_STAGE_WINDOW_SIZE := Vector2i(1280, 720)
 const MIN_STAGE_WINDOW_SIZE := Vector2i(640, 360)
 const MAX_STAGE_WINDOW_SIZE := Vector2i(7680, 4320)
+const STREAM_FPS_OPTIONS: Array[int] = [30, 60]
+const DEFAULT_STREAM_NAME := "Slime Party"
+const STREAM_EXTENSION_PATH := "res://addons/spectator_stream_exporter/spectator_stream_exporter.gdextension"
 const BACKGROUND_MODES: Array[String] = ["solid", "animated", "image"]
 const BACKGROUND_MODE_LABELS: Array[String] = ["Solid color", "Animated", "Custom image"]
 const BACKGROUND_ENVIRONMENTS: Array[String] = ["sky", "space"]
@@ -179,6 +183,17 @@ var party_time := 0.0
 var party_confetti: Array[Dictionary] = []
 var party_confetti_acc := 0.0
 var _stage_grip: Control
+var stage_container: SubViewportContainer
+var stage_viewport: SubViewport
+var stage_view
+var stream_exporter = null
+var stream_enabled := true
+var stream_name := DEFAULT_STREAM_NAME
+var stream_fps := 60
+var stream_status := "Stream off."
+var stream_error_text := ""
+var _stream_available := false
+var _stream_restart_timer := 0.0
 var control_panel
 var drag_index := -1
 var drag_ball_index := -1
@@ -279,6 +294,8 @@ func _ready() -> void:
 	get_window().size_changed.connect(_on_stage_window_size_changed)
 	_create_conductor_window()
 	_create_context_menu()
+	_create_stage_view()
+	_create_stream_exporter()
 	_create_stage_panels()
 	_create_ball_dialog()
 	_create_box_dialog()
@@ -384,6 +401,10 @@ func _apply_stage_view_mode() -> void:
 
 
 func _on_stage_window_size_changed() -> void:
+	if stage_container != null:
+		stage_container.size = get_viewport_rect().size
+	if stream_exporter != null and _stream_available and bool(stream_exporter.get("active")):
+		_stream_restart_timer = 0.25
 	if _stage_grip != null:
 		_stage_grip.position = Vector2(get_viewport_rect().size) - _stage_grip.size
 	if stage_view_mode == "windowed":
@@ -439,6 +460,172 @@ func _create_stage_panels() -> void:
 	stage_conductor_panel.embedded = true
 	stage_conductor_panel.visible = false
 	menu_layer.add_child(stage_conductor_panel)
+
+
+# ---------------------------------------------------------------------------
+# Stage viewport and stream output
+# ---------------------------------------------------------------------------
+
+func _create_stage_view() -> void:
+	if stage_container != null:
+		return
+	stage_container = SubViewportContainer.new()
+	stage_container.name = "StageContainer"
+	stage_container.stretch = true
+	stage_container.stretch_shrink = 1
+	stage_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_container.position = Vector2.ZERO
+	stage_container.size = get_viewport_rect().size
+	add_child(stage_container)
+
+	stage_viewport = SubViewport.new()
+	stage_viewport.name = "StageViewport"
+	stage_viewport.transparent_bg = true
+	stage_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	stage_viewport.disable_3d = true
+	stage_viewport.handle_input_locally = false
+	stage_container.add_child(stage_viewport)
+
+	stage_view = StageViewScript.new()
+	stage_view.name = "StageView"
+	stage_view.stage = self
+	stage_viewport.add_child(stage_view)
+
+
+func _create_stream_exporter() -> void:
+	_stream_available = false
+	if not ClassDB.class_exists("SpectatorStreamExporter") and FileAccess.file_exists(STREAM_EXTENSION_PATH):
+		GDExtensionManager.load_extension(STREAM_EXTENSION_PATH)
+	if not ClassDB.class_exists("SpectatorStreamExporter"):
+		stream_status = "Stream output unavailable."
+	else:
+		var node = ClassDB.instantiate("SpectatorStreamExporter")
+		if node == null:
+			stream_status = "Stream output unavailable."
+		else:
+			stream_exporter = node
+			stream_exporter.name = "StreamExporter"
+			add_child(stream_exporter)
+			stream_exporter.target_viewport = stage_viewport.get_path()
+			stream_exporter.stream_name = stream_name
+			stream_exporter.target_fps = stream_fps
+			stream_exporter.stream_started.connect(_on_stream_started)
+			stream_exporter.stream_stopped.connect(_on_stream_stopped)
+			stream_exporter.stream_error.connect(_on_stream_error)
+			_stream_available = true
+	call_deferred("_apply_stream_state")
+
+
+func _apply_stream_state() -> void:
+	if stream_exporter == null or not _stream_available:
+		if stream_status == "":
+			stream_status = "Stream output unavailable."
+		_sync_stream_panels()
+		return
+	if not stream_enabled:
+		if bool(stream_exporter.get("active")):
+			stream_exporter.set("active", false)
+		stream_status = "Stream off."
+		stream_error_text = ""
+		_sync_stream_panels()
+		return
+	if RenderingServer.get_rendering_device() == null:
+		stream_status = "Stream output needs the Mobile or Forward+ renderer."
+		_sync_stream_panels()
+		return
+	stream_exporter.stream_name = stream_name
+	stream_exporter.target_fps = stream_fps
+	if not bool(stream_exporter.get("active")):
+		stream_status = "Starting stream..."
+		stream_error_text = ""
+		stream_exporter.set("active", true)
+	_sync_stream_panels()
+
+
+func _apply_stream_exporter_settings() -> void:
+	if stream_exporter == null or not _stream_available:
+		return
+	var name_changed := str(stream_exporter.get("stream_name")) != stream_name
+	stream_exporter.stream_name = stream_name
+	stream_exporter.target_fps = stream_fps
+	if name_changed and bool(stream_exporter.get("active")):
+		stream_status = "Restarting stream..."
+		stream_exporter.restart()
+	_apply_stream_state()
+	if bool(stream_exporter.get("active")) and stream_error_text == "":
+		stream_status = _streaming_status()
+
+
+func _streaming_status() -> String:
+	return "Streaming as %s (%d FPS)." % [stream_name, stream_fps]
+
+
+func _on_stream_started() -> void:
+	stream_error_text = ""
+	stream_status = _streaming_status()
+	_sync_stream_panels()
+
+
+func _on_stream_stopped() -> void:
+	if stream_error_text != "":
+		stream_status = "Stream error: %s" % stream_error_text
+	elif stream_exporter != null and bool(stream_exporter.get("active")):
+		_sync_stream_panels()
+		return
+	else:
+		stream_status = "Stream off."
+	_sync_stream_panels()
+
+
+func _on_stream_error(message: String) -> void:
+	stream_error_text = message
+	stream_status = "Stream error: %s" % message
+	_sync_stream_panels()
+
+
+func _sync_stream_panels() -> void:
+	if stage_control_panel != null and is_instance_valid(stage_control_panel) and stage_control_panel.has_method("sync_stream"):
+		stage_control_panel.sync_stream()
+	if control_panel != null and is_instance_valid(control_panel) and control_panel.has_method("sync_stream"):
+		control_panel.sync_stream()
+
+
+func set_stream_enabled(enabled: bool) -> void:
+	if stream_enabled == enabled:
+		return
+	stream_enabled = enabled
+	stream_error_text = ""
+	_apply_stream_state()
+	save_config()
+
+
+func set_stream_name(new_name: String) -> void:
+	var cleaned := new_name.strip_edges()
+	if cleaned == "":
+		cleaned = DEFAULT_STREAM_NAME
+	if stream_name == cleaned:
+		return
+	stream_name = cleaned
+	stream_error_text = ""
+	if stream_exporter != null and _stream_available:
+		stream_exporter.stream_name = stream_name
+		if bool(stream_exporter.get("active")):
+			stream_status = "Restarting stream..."
+			stream_exporter.restart()
+	save_config()
+
+
+func set_stream_fps(fps: int) -> void:
+	var next_fps := 60 if fps >= 45 else 30
+	if stream_fps == next_fps:
+		return
+	stream_fps = next_fps
+	if stream_exporter != null and _stream_available:
+		stream_exporter.target_fps = stream_fps
+		if bool(stream_exporter.get("active")) and stream_error_text == "":
+			stream_status = _streaming_status()
+			_sync_stream_panels()
+	save_config()
 
 
 # ---------------------------------------------------------------------------
@@ -742,6 +929,9 @@ func save_config() -> void:
 		"speech_duration": speech_duration,
 		"speech_font": speech_font_index,
 		"tag_font": tag_font_index,
+		"stream_enabled": stream_enabled,
+		"stream_name": stream_name,
+		"stream_fps": stream_fps,
 		"characters": [],
 	}
 	for c in characters:
@@ -784,6 +974,10 @@ func _load_config() -> bool:
 	speech_duration = clampf(float(parsed.get("speech_duration", 3.0)), 1.0, 10.0)
 	speech_font_index = clampi(int(parsed.get("speech_font", 0)), 0, SPEECH_FONT_PATHS.size() - 1)
 	tag_font_index = clampi(int(parsed.get("tag_font", 0)), 0, SPEECH_FONT_PATHS.size() - 1)
+	stream_enabled = bool(parsed.get("stream_enabled", true))
+	var loaded_stream_name := str(parsed.get("stream_name", DEFAULT_STREAM_NAME)).strip_edges()
+	stream_name = loaded_stream_name if loaded_stream_name != "" else DEFAULT_STREAM_NAME
+	stream_fps = 60 if int(parsed.get("stream_fps", 60)) >= 45 else 30
 	characters.clear()
 	overlay_events.clear()
 	announce_queue.clear()
@@ -939,6 +1133,9 @@ func _global_config_data() -> Dictionary:
 		"speech_duration": speech_duration,
 		"speech_font": speech_font_index,
 		"tag_font": tag_font_index,
+		"stream_enabled": stream_enabled,
+		"stream_name": stream_name,
+		"stream_fps": stream_fps,
 		"characters": saved_characters,
 	}
 
@@ -979,6 +1176,10 @@ func _apply_global_config_data(data: Dictionary) -> int:
 	speech_duration = clampf(float(data.get("speech_duration", speech_duration)), 1.0, 10.0)
 	speech_font_index = clampi(int(data.get("speech_font", speech_font_index)), 0, SPEECH_FONT_PATHS.size() - 1)
 	tag_font_index = clampi(int(data.get("tag_font", tag_font_index)), 0, SPEECH_FONT_PATHS.size() - 1)
+	stream_enabled = bool(data.get("stream_enabled", stream_enabled))
+	var loaded_stream_name := str(data.get("stream_name", stream_name)).strip_edges()
+	stream_name = loaded_stream_name if loaded_stream_name != "" else DEFAULT_STREAM_NAME
+	stream_fps = 60 if int(data.get("stream_fps", stream_fps)) >= 45 else 30
 	var restored_characters := -1
 	if data.has("characters") and typeof(data["characters"]) == TYPE_ARRAY:
 		if slime_dialog != null and slime_dialog.visible:
@@ -1001,6 +1202,7 @@ func _apply_global_config_data(data: Dictionary) -> int:
 		restored_characters = characters.size()
 	_apply_tag_font()
 	_apply_speech_font()
+	_apply_stream_exporter_settings()
 	queue_redraw()
 	save_config()
 	return restored_characters
@@ -1189,6 +1391,15 @@ func _process(delta: float) -> void:
 		_stage_grip.position = Vector2(get_viewport_rect().size) - _stage_grip.size
 	_update_party_mode(delta)
 	_update_overlays(delta)
+	if _stream_restart_timer > 0.0:
+		_stream_restart_timer = maxf(0.0, _stream_restart_timer - delta)
+		if _stream_restart_timer == 0.0 and stream_exporter != null and _stream_available:
+			if bool(stream_exporter.get("active")) and stream_error_text == "":
+				stream_status = "Restarting stream..."
+				_sync_stream_panels()
+				stream_exporter.restart()
+	if stage_view != null:
+		stage_view.queue_redraw()
 	queue_redraw()
 
 
@@ -3099,43 +3310,6 @@ func _update_party_mode(delta: float) -> void:
 			party_confetti.remove_at(i)
 
 
-func _draw_party_lights(size: Vector2) -> void:
-	var count := PARTY_LIGHT_COLORS.size()
-	for i in count:
-		var col: Color = PARTY_LIGHT_COLORS[i]
-		var sx: float = size.x * (float(i) + 0.5) / float(count)
-		var sway: float = sin(party_time * 0.9 + float(i) * 1.3) * 55.0
-		var bx: float = sx + sway
-		var bottom_y: float = size.y + 10.0
-		var bottom_half: float = 95.0 + 20.0 * sin(float(i) * 1.9 + 0.8)
-		var top_half := 7.0
-		var beam := PackedVector2Array([
-			Vector2(sx - top_half, 0.0),
-			Vector2(sx + top_half, 0.0),
-			Vector2(bx + bottom_half, bottom_y),
-			Vector2(bx - bottom_half, bottom_y),
-		])
-		draw_colored_polygon(beam, Color(col.r, col.g, col.b, 0.85))
-		var core := PackedVector2Array([
-			Vector2(sx - top_half * 0.45, 0.0),
-			Vector2(sx + top_half * 0.45, 0.0),
-			Vector2(bx + bottom_half * 0.38, bottom_y),
-			Vector2(bx - bottom_half * 0.38, bottom_y),
-		])
-		draw_colored_polygon(core, Color(1.0, 1.0, 1.0, 0.22))
-		draw_rect(Rect2(sx - 11.0, 0.0, 22.0, 7.0), Color("24242a"), true)
-		draw_circle(Vector2(sx, 6.0), 4.0, col, true, -1.0, true)
-
-
-func _draw_party_confetti() -> void:
-	for p in party_confetti:
-		var sz: float = float(p["size"])
-		var flip: float = 0.35 + 0.65 * absf(sin(party_time * 4.0 + float(p["phase"])))
-		draw_set_transform(Vector2(float(p["x"]), float(p["y"])), float(p["rot"]), Vector2(1.0, flip))
-		draw_rect(Rect2(-sz * 0.5, -sz * 0.5, sz, sz), p["color"], true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
 func _update_overlays(delta: float) -> void:
 	for ev in overlay_events:
 		ev["age"] = float(ev["age"]) + delta
@@ -3150,126 +3324,6 @@ func _update_overlays(delta: float) -> void:
 	if not active_announce and not announce_queue.is_empty():
 		overlay_events.append(announce_queue.pop_front())
 
-
-func _overlay_alpha(ev: Dictionary) -> float:
-	var age: float = float(ev["age"])
-	var life: float = float(ev["life"])
-	if life <= 0.0:
-		return 0.0
-	var fade_in: float = clampf(age / minf(0.12, life * 0.4), 0.0, 1.0)
-	var fade_out: float = clampf((life - age) / minf(0.35, life * 0.5), 0.0, 1.0)
-	return minf(fade_in, fade_out)
-
-
-func _draw_announce_overlay(ev: Dictionary, rise: float, a: float) -> void:
-	var text: String = str(ev["text"])
-	if text == "":
-		return
-	var fs: int = int(ev["font_size"])
-	var ts: Vector2 = tag_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	var anchor: Vector2 = ev["anchor"]
-	var pos := Vector2(anchor.x - ts.x * 0.5, anchor.y - rise)
-	var col: Color = ev["color"]
-	draw_string_outline(tag_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(4, int(fs * 0.13)), Color(0.0, 0.0, 0.0, a))
-	draw_string(tag_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col.r, col.g, col.b, a))
-
-
-func _draw_speech_bubble(font: Font, ax: float, ay: float, text: String, ts: Vector2, fs: int, a: float, bubble_scale: float) -> void:
-	var pad_x: float = 9.0 * bubble_scale
-	var pad_y: float = 5.0 * bubble_scale
-	var tail_half: float = 6.0 * bubble_scale
-	var tail_len: float = 6.0 * bubble_scale
-	var bw: float = ts.x + pad_x * 2.0
-	var bh: float = ts.y + pad_y * 2.0
-	var bx: float = ax - bw * 0.5
-	var by: float = ay - bh - tail_len
-	var white := Color(1.0, 1.0, 1.0, a)
-	var black := Color(0.0, 0.0, 0.0, a)
-	draw_rect(Rect2(bx, by, bw, bh), white, true)
-	var ty: float = by + bh
-	var tail := PackedVector2Array([Vector2(ax - tail_half, ty), Vector2(ax + tail_half, ty), Vector2(ax, ty + tail_len)])
-	draw_colored_polygon(tail, white)
-	var outline := PackedVector2Array([
-		Vector2(bx, by),
-		Vector2(bx + bw, by),
-		Vector2(bx + bw, ty),
-		Vector2(ax + tail_half, ty),
-		Vector2(ax, ty + tail_len),
-		Vector2(ax - tail_half, ty),
-		Vector2(bx, ty),
-		Vector2(bx, by),
-	])
-	draw_polyline(outline, black, 1.0, true)
-	var text_pos := Vector2(bx + pad_x, by + pad_y + ts.y * 0.82)
-	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, black)
-
-
-func _character_overlay_top(c: Dictionary, sprite_top: float) -> float:
-	if not show_tags:
-		return sprite_top
-	var nm: String = str(c["name"])
-	if nm == "":
-		return sprite_top
-	var fs: int = int(round(26.0 * tag_scale))
-	var tag_size: Vector2 = tag_font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	return sprite_top - 16.0 * tag_scale - tag_size.y - 2.0
-
-
-func _draw_overlays(tops_by_index: Array[float]) -> void:
-	if overlay_events.is_empty():
-		return
-	var stack: Dictionary = {}
-	for ev in overlay_events:
-		var a: float = _overlay_alpha(ev)
-		if a <= 0.0:
-			continue
-		var t: float = clampf(float(ev["age"]) / float(ev["life"]), 0.0, 1.0)
-		var rise: float = float(ev["rise"]) * (1.0 - pow(1.0 - t, 2.0))
-		if str(ev["kind"]) == "announce":
-			_draw_announce_overlay(ev, rise, a)
-			continue
-		var idx: int = int(ev["char_index"])
-		if idx < 0 or idx >= characters.size() or idx >= tops_by_index.size():
-			continue
-		var c: Dictionary = characters[idx]
-		var offset: Vector2 = ev["offset"]
-		var ax: float = float(c["x"]) + offset.x
-		var base_top: float = _character_overlay_top(c, tops_by_index[idx])
-		var extra: float = float(stack.get(idx, 0.0))
-		var ay: float = base_top + offset.y - rise - extra
-		var event_h: float = 0.0
-		if ev["texture"] != null:
-			var tex: Texture2D = ev["texture"]
-			var ih: float = float(ev["image_height"])
-			var iw: float = ih * float(tex.get_width()) / float(tex.get_height())
-			draw_texture_rect(tex, Rect2(ax - iw * 0.5, ay - ih, iw, ih), false, Color(1.0, 1.0, 1.0, a))
-			event_h = ih
-		else:
-			var text: String = str(ev["text"])
-			if text == "":
-				continue
-			var font: Font = speech_font if speech_font != null else tag_font
-			var bubble: bool = bool(ev["bubble"])
-			var bubble_scale: float = float(ev.get("bubble_scale", 1.0)) if bubble else 1.0
-			var fs: int = int(ev["font_size"])
-			if bubble:
-				fs = maxi(6, int(round(float(fs) * bubble_scale)))
-			var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-			if bubble:
-				_draw_speech_bubble(font, ax, ay, text, ts, fs, a, bubble_scale)
-				event_h = ts.y + 10.0 * bubble_scale + 6.0 * bubble_scale
-			else:
-				var col: Color = ev["color"]
-				var pos := Vector2(ax - ts.x * 0.5, ay)
-				draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.0, 0.0, 0.0, a))
-				draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col.r, col.g, col.b, a))
-				event_h = ts.y
-		stack[idx] = extra + event_h + 6.0
-
-
-# ---------------------------------------------------------------------------
-# Drawing
-# ---------------------------------------------------------------------------
 
 func _draw_background(size: Vector2) -> void:
 	if background_mode == "image":
@@ -3295,34 +3349,9 @@ func _draw_background(size: Vector2) -> void:
 
 
 func _draw() -> void:
-	var size := get_viewport_rect().size
-	_draw_background(size)
-	if party_mode_active:
-		_draw_party_lights(size)
-	var ground_y := size.y - 26.0
-	for box in boxes:
-		_draw_box(box, ground_y)
-	var sorted_indices: Array[int] = []
-	for i in characters.size():
-		sorted_indices.append(i)
-	sorted_indices.sort_custom(func(a, b): return float(characters[a]["scale"]) < float(characters[b]["scale"]))
-	for i in sorted_indices:
-		_draw_shadow(characters[i], ground_y)
-	for b in balls:
-		_draw_ball_shadow(b, ground_y)
-	var tops_by_index: Array[float] = []
-	tops_by_index.resize(characters.size())
-	for i in sorted_indices:
-		tops_by_index[i] = _draw_character(characters[i], ground_y)
-	for b in balls:
-		_draw_ball(b, ground_y)
-	if show_tags:
-		for i in sorted_indices:
-			var c: Dictionary = characters[i]
-			_draw_name_tag(c, float(c["x"]), tops_by_index[i], tag_scale)
-	_draw_overlays(tops_by_index)
-	if party_mode_active:
-		_draw_party_confetti()
+	# World rendering lives in StageView inside StageViewport; this root viewport
+	# draws only the stage background, with UI drawn on menu_layer above it.
+	_draw_background(get_viewport_rect().size)
 
 
 func texture_for(path: String) -> Texture2D:
@@ -3393,25 +3422,6 @@ func _hat_texture(kind: String) -> Texture2D:
 	return tex
 
 
-func _draw_hat(kind: String, center_x: float, slime_top: float, s: float, dir: float, sx: float, sy: float) -> float:
-	var tex: Texture2D = _hat_texture(kind)
-	if tex == null:
-		return slime_top
-	var px := _slime_pixel_size(s)
-	var drop := 3.0
-	if kind == "crown":
-		drop = 4.0
-	elif kind == "gibus":
-		drop = 5.0
-	var anchor_y: float = slime_top + drop * px * sy
-	var w: float = tex.get_width() * px * sx
-	var h: float = tex.get_height() * px * sy
-	draw_set_transform(Vector2(center_x, anchor_y), 0.0, Vector2(dir, 1.0))
-	draw_texture_rect(tex, Rect2(-w * 0.5, -h, w, h), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	return anchor_y - h
-
-
 func _accessory_texture(kind: String) -> Texture2D:
 	if _accessory_textures.has(kind):
 		return _accessory_textures[kind]
@@ -3440,45 +3450,6 @@ func _accessory_texture(kind: String) -> Texture2D:
 	var tex := ImageTexture.create_from_image(img)
 	_accessory_textures[kind] = tex
 	return tex
-
-
-func _draw_accessory(kind: String, center_x: float, foot_y: float, s: float, dir: float, sx: float, sy: float) -> void:
-	var tex: Texture2D = _accessory_texture(kind)
-	if tex == null:
-		return
-	var px := _slime_pixel_size(s)
-	var w: float = tex.get_width() * px * sx
-	var h: float = tex.get_height() * px * sy
-	var slime_h: float = SLIME_H * px
-	var top_offset: float = -slime_h * sy + 4.0 * px * sy
-	draw_set_transform(Vector2(center_x, foot_y), 0.0, Vector2(dir, 1.0))
-	draw_texture_rect(tex, Rect2(-w * 0.5, top_offset, w, h), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_hat_at(kind: String, anchor_x: float, anchor_y: float, s: float, dir: float, sx: float, sy: float, size_scale: float = 1.0) -> float:
-	var tex: Texture2D = _hat_texture(kind)
-	if tex == null:
-		return anchor_y
-	var px := _slime_pixel_size(s)
-	var w: float = tex.get_width() * px * sx * size_scale
-	var h: float = tex.get_height() * px * sy * size_scale
-	draw_set_transform(Vector2(anchor_x, anchor_y), 0.0, Vector2(dir, 1.0))
-	draw_texture_rect(tex, Rect2(-w * 0.5, -h, w, h), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	return anchor_y - h
-
-
-func _draw_accessory_at(kind: String, anchor_x: float, anchor_y: float, s: float, dir: float, sx: float, sy: float, size_scale: float = 1.0) -> void:
-	var tex: Texture2D = _accessory_texture(kind)
-	if tex == null:
-		return
-	var px := _slime_pixel_size(s)
-	var w: float = tex.get_width() * px * sx * size_scale
-	var h: float = tex.get_height() * px * sy * size_scale
-	draw_set_transform(Vector2(anchor_x, anchor_y), 0.0, Vector2(dir, 1.0))
-	draw_texture_rect(tex, Rect2(-w * 0.5, -h * 0.5, w, h), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _slime_texture(body: Color, blink: bool, ouch: bool = false, happy: bool = false) -> Texture2D:
@@ -3572,123 +3543,3 @@ func _character_height(c: Dictionary) -> float:
 	if texture_for(str(c["sprite"])) != null:
 		return 112.0 * float(c["scale"])
 	return SLIME_H * _slime_pixel_size(float(c["scale"]))
-
-
-func _draw_shadow(c: Dictionary, ground_y: float) -> void:
-	var w := _character_width(c)
-	var surface: float = _surface_height_at(float(c["x"]), w * 0.25, float(c["y"]))
-	var k := clampf(1.0 - maxf(0.0, float(c["y"]) - surface) / get_viewport_rect().size.y, 0.45, 1.0)
-	draw_set_transform(Vector2(float(c["x"]), ground_y - surface + 3.0), 0.0, Vector2(1.0, 0.30))
-	draw_circle(Vector2.ZERO, w * 0.32 * k, Color(0.10, 0.11, 0.12), true, -1.0, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_ball_shadow(b: Dictionary, ground_y: float) -> void:
-	var r: float = float(b["r"])
-	var surface: float = _surface_height_at(float(b["x"]), r * 0.5, float(b["y"]) - r)
-	var k: float = clampf(1.0 - maxf(0.0, float(b["y"]) - r - surface) / maxf(1.0, ground_y), 0.45, 1.0)
-	draw_set_transform(Vector2(float(b["x"]), ground_y - surface + 3.0), 0.0, Vector2(1.0, 0.30))
-	draw_circle(Vector2.ZERO, r * 0.9 * k, Color(0.10, 0.11, 0.12), true, -1.0, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_box(box: Dictionary, ground_y: float) -> void:
-	var w: float = float(box["w"])
-	var h: float = float(box["h"])
-	var left: float = float(box["x"]) - w * 0.5
-	var top: float = ground_y - (float(box["y"]) + h)
-	var rect := Rect2(left, top, w, h)
-	draw_rect(rect, Color("9a9a9a"), true)
-	draw_rect(rect, Color("5a5a5a"), false, 2.0)
-	draw_line(Vector2(left + 2.0, top + 2.0), Vector2(left + w - 2.0, top + 2.0), Color("c8c8c8"), 1.5)
-
-
-func _draw_ball(b: Dictionary, ground_y: float) -> void:
-	var r: float = float(b["r"])
-	var pos := Vector2(float(b["x"]), ground_y - float(b["y"]))
-	var col: Color = b["color"]
-	draw_circle(pos, r, col, true, -1.0, true)
-	draw_arc(pos, r - 1.0, 0.0, TAU, 32, col.darkened(0.45), 2.0, true)
-	draw_circle(pos + Vector2(-r * 0.32, -r * 0.32), r * 0.26, Color(1, 1, 1, 0.9), true, -1.0, true)
-
-
-func _draw_character(c: Dictionary, ground_y: float) -> float:
-	var s: float = float(c["scale"])
-	var dir: float = float(c["dir"])
-	var x: float = float(c["x"])
-	var height: float = float(c["y"])
-	var sx := 1.0
-	var sy := 1.0
-	var squash_t: float = clampf(float(c["squash"]) / SQUASH_TIME, 0.0, 1.0)
-	if squash_t > 0.0:
-		sy = 1.0 - 0.24 * squash_t
-		sx = 1.0 + 0.22 * squash_t
-	elif height > 0.0:
-		sy = 1.0 + clampf(float(c["vy"]) * 0.00016, -0.06, 0.12)
-		sx = 1.0 - (sy - 1.0) * 0.4
-	else:
-		sy = 1.0 + 0.02 * sin(float(c["phase"]))
-	var tex: Texture2D = texture_for(str(c["sprite"]))
-	var top_y := ground_y
-	if tex != null:
-		var ouch: bool = exit_hover or float(c["ouch_left"]) > 0.0
-		var happy: bool = float(c["happy_left"]) > 0.0 and not ouch
-		var blink: bool = float(c["blink_left"]) > 0.0 and not ouch and not happy
-		if ouch and bool(c.get("sprite_ouch_on", false)):
-			var ouch_tex: Texture2D = texture_for(str(c.get("sprite_ouch", "")))
-			if ouch_tex != null:
-				tex = ouch_tex
-		elif happy and bool(c.get("sprite_happy_on", false)):
-			var happy_tex: Texture2D = texture_for(str(c.get("sprite_happy", "")))
-			if happy_tex != null:
-				tex = happy_tex
-		elif blink and bool(c.get("sprite_blink_on", false)):
-			var blink_tex: Texture2D = texture_for(str(c.get("sprite_blink", "")))
-			if blink_tex != null:
-				tex = blink_tex
-		var h: float = 112.0 * s
-		var w: float = h * float(tex.get_width()) / float(tex.get_height())
-		draw_set_transform(Vector2(x, ground_y - height), 0.0, Vector2(dir, 1.0))
-		draw_texture_rect(tex, Rect2(-w * 0.5 * sx, -h * sy, w * sx, h * sy), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		top_y = ground_y - height - h * sy
-		var accessory_kind: String = "sunglasses" if party_mode_active else str(c.get("accessory", ""))
-		if accessory_kind != "":
-			var ax: float = x + dir * (float(c.get("accessory_x", 0.5)) - 0.5) * w * sx
-			var ay: float = top_y + float(c.get("accessory_y", 0.42)) * h * sy
-			_draw_accessory_at(accessory_kind, ax, ay, s, dir, sx, sy, float(c.get("accessory_scale", 1.0)))
-		var hat_kind: String = str(c.get("hat", ""))
-		if hat_kind != "":
-			var hx: float = x + dir * (float(c.get("hat_x", 0.5)) - 0.5) * w * sx
-			var hy: float = top_y + float(c.get("hat_y", 0.12)) * h * sy
-			top_y = minf(top_y, _draw_hat_at(hat_kind, hx, hy, s, dir, sx, sy, float(c.get("hat_scale", 1.0))))
-	else:
-		var px := _slime_pixel_size(s)
-		var w := SLIME_W * px
-		var h := SLIME_H * px
-		var ouch: bool = exit_hover or float(c["ouch_left"]) > 0.0
-		var happy: bool = float(c["happy_left"]) > 0.0 and not ouch
-		var blink: bool = float(c["blink_left"]) > 0.0 and not ouch and not happy
-		var slime_tex := _slime_texture(c["body"], blink, ouch, happy)
-		draw_set_transform(Vector2(x, ground_y - height), 0.0, Vector2(dir, 1.0))
-		draw_texture_rect(slime_tex, Rect2(-w * 0.5 * sx, -h * sy, w * sx, h * sy), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		top_y = ground_y - height - h * sy
-		var accessory_kind: String = "sunglasses" if party_mode_active else str(c.get("accessory", ""))
-		if accessory_kind != "":
-			_draw_accessory(accessory_kind, x, ground_y - height, s, dir, sx, sy)
-		var hat_kind: String = str(c.get("hat", ""))
-		if hat_kind != "":
-			top_y = minf(top_y, _draw_hat(hat_kind, x, top_y, s, dir, sx, sy))
-	return top_y
-
-
-func _draw_name_tag(c: Dictionary, cx: float, top_y: float, s: float) -> void:
-	var text: String = str(c["name"])
-	if text == "":
-		return
-	var fs := int(round(26.0 * s))
-	var text_size := tag_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	var pos := Vector2(cx - text_size.x * 0.5, top_y - 16.0 * s)
-	draw_string_outline(tag_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0))
-	draw_string(tag_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1))

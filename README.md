@@ -14,7 +14,7 @@ Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes �
 
 **Slime Party is alpha software and has not been released yet.** Expect rough edges, unfinished features, and breaking changes. The source is public so you can try it, poke at it, and follow along while it comes together.
 
-**Platform note:** Slime Party is built in Godot, so there shouldn't be compatibility issues across systems. However, it is currently being developed on Linux with Wayland. Window behavior may vary with different compositors, so you may run into window issues while it is alpha; those will be addressed in proper releases for different systems.
+**Platform note:** Slime Party is built in Godot, so there shouldn't be compatibility issues across systems. However, it is currently being developed on Linux with Wayland. Window behavior may vary with different compositors, so you may run into window issues while it is alpha; those will be addressed in proper releases for different systems. Direct stream output is currently Linux-only.
 
 ![Slime Party stage with slimes, hats, speech bubbles, a box, and a ball](docs/screenshots/01-stage.png)
 
@@ -24,10 +24,11 @@ Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes �
 - **Hats and accessories** — Santa hats, Golden crowns, Ghastly Gibuses, and sunglasses. Custom sprites get a drag-to-place attachment editor with separate hat and accessory scale controls.
 - **Name tags and speech** — configurable name tags, editable global speech lines, speech bubbles, and top-of-screen announcements. Characters occasionally chatter on their own, or when you click them.
 - **Physics toys** — balls and boxes with adjustable physics. Characters hop, bounce, squish, collide, get dragged around, and bounce off each other.
-- **Windows 95 controls** — a tabbed control panel (hidden at startup; open with F1 or the stage menu) for global, background, character, speaking, interface, and import/export settings, with a scrollable character list and a live square character preview, plus a separate Conductor window for firing stage events. The Interface tab switches the stage between windowed, full screen, and borderless window full screen, and lets you set the window size when windowed. Both the control panel and conductor can also be opened in-stage from the context menu for full-screen use.
+- **Windows 95 controls** — a tabbed control panel (hidden at startup; open with F1 or the stage menu) for global, background, character, speaking, interface, output, and import/export settings, with a scrollable character list and a live square character preview, plus a separate Conductor window for firing stage events. The Interface tab switches the stage between windowed, full screen, and borderless window full screen, and lets you set the window size when windowed. Both the control panel and conductor can also be opened in-stage from the context menu for full-screen use.
 - **Config import/export** — save/load full global snapshots (including every character) under `saves/global`, and reusable per-character schemas under `saves/characters` from the Characters tab.
 - **Conductor events** — **Jump all**, **Test announcement**, and **Party mode** (colored spotlights, falling confetti, and temporary sunglasses for everyone).
 - **Backgrounds** — solid chroma-key colors (green, blue, magenta, black, or custom), animated environments (drifting clouds, twinkling stars), or a custom image with centered fill or stretch scaling.
+- **Direct stream output (Linux)** — publishes the stage as a transparent video source over PipeWire for OBS, using the `obs-pwvideo` plugin. The background, control panel, conductor, dialogs, and other UI are left out of the stream; slimes, boxes, balls, speech, name tags, announcements, and party effects are included. The stream follows the stage window size and can be capped at 30 or 60 FPS.
 - **Default startup config** — ships as `saves/global/default.json`: Slimey, a red slime in sunglasses, on the animated Sky with clouds background. First launch loads it; after that Slime Party remembers your own saved config. The default also appears in the Import/Export list as `default.json`.
 
 ![Party mode with spotlights, confetti, and sunglasses](docs/screenshots/02-party-mode.png)
@@ -46,7 +47,7 @@ Or double-click **`run.sh`** in the project folder (or run `./run.sh` in a termi
 
 Slime Party opens to the stage, windowed at 1280×720, with the control panel hidden. Dismiss the welcome splash, then right-click the stage or press **F1** to open the control panel. On first launch it loads the shipped `saves/global/default.json` (Slimey on the clouds background, also listed as `default.json` in Import/Export); after that it loads and saves your own config in Godot's user data directory as `slimeparty_config.json`.
 
-To use it as an overlay, capture the Slime Party stage window (or your display) in OBS and apply a chroma key that matches the stage background. Slime Party does not include built-in OBS integration.
+To use it as an overlay, capture the Slime Party stage window (or your display) in OBS and apply a chroma key that matches the stage background. On Linux, you can instead use the direct stream output: install the `obs-pwvideo` plugin, add a **PipeWire Video** source in OBS, and pick the stream name shown in the Output tab. That source is transparent and contains only the stage, so no chroma key is needed.
 
 ## More screenshots and docs
 
@@ -57,6 +58,8 @@ The full feature overview and screenshot gallery are in [docs/README.md](docs/RE
 ## License
 
 MIT — see [LICENSE](LICENSE). Do whatever you like with it.
+
+The stream output addon is [SpectatorStreamExporter](https://github.com/Quiet-Terminal-Interactive/SpectatorStreamExporter) (MIT); its license is in `addons/spectator_stream_exporter/LICENSE`.
 
 Version history is in [CHANGELOG.md](CHANGELOG.md).
 

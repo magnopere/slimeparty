@@ -29,6 +29,7 @@ var _background_tab: VBoxContainer
 var _characters_tab: VBoxContainer
 var _lines_tab: VBoxContainer
 var _interface_tab: VBoxContainer
+var _stream_tab: VBoxContainer
 var _import_export_tab: VBoxContainer
 var _export_name_edit: LineEdit
 var _export_file_list: ItemList
@@ -37,6 +38,7 @@ var _tab_background: Button
 var _tab_characters: Button
 var _tab_lines: Button
 var _tab_interface: Button
+var _tab_stream: Button
 var _tab_import_export: Button
 var _tag_font_option: OptionButton
 var _lines_list: ItemList
@@ -95,6 +97,10 @@ var _stage_mode_option: OptionButton
 var _window_size_row: HBoxContainer
 var _window_width_edit: LineEdit
 var _window_height_edit: LineEdit
+var _stream_check: CheckBox
+var _stream_name_edit: LineEdit
+var _stream_fps_option: OptionButton
+var _stream_status: Label
 var _tags_check: CheckBox
 var _file_dialog: FileDialog
 var _status: Label
@@ -161,7 +167,7 @@ func _build() -> void:
 	scroll.add_child(root)
 
 	# ---- tabs ----
-	var tabs := HBoxContainer.new()
+	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("separation", 4)
 	root.add_child(tabs)
 	var tab_group := ButtonGroup.new()
@@ -206,6 +212,14 @@ func _build() -> void:
 	_tab_interface.custom_minimum_size.x = 100
 	_tab_interface.toggled.connect(_on_tab_toggled.bind("interface"))
 	tabs.add_child(_tab_interface)
+	_tab_stream = Button.new()
+	_tab_stream.text = "Output"
+	_tab_stream.toggle_mode = true
+	_tab_stream.button_group = tab_group
+	_tab_stream.focus_mode = Control.FOCUS_NONE
+	_tab_stream.custom_minimum_size.x = 100
+	_tab_stream.toggled.connect(_on_tab_toggled.bind("stream"))
+	tabs.add_child(_tab_stream)
 	_tab_import_export = Button.new()
 	_tab_import_export.text = "Import/Export"
 	_tab_import_export.toggle_mode = true
@@ -236,6 +250,10 @@ func _build() -> void:
 	_interface_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_interface_tab.visible = false
 	root.add_child(_interface_tab)
+	_stream_tab = VBoxContainer.new()
+	_stream_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_stream_tab.visible = false
+	root.add_child(_stream_tab)
 	_import_export_tab = VBoxContainer.new()
 	_import_export_tab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_import_export_tab.visible = false
@@ -833,6 +851,56 @@ func _build() -> void:
 	size_apply_btn.pressed.connect(_on_window_size_apply_pressed)
 	_window_size_row.add_child(size_apply_btn)
 
+	# ---- stream output tab ----
+	var stream_heading := Label.new()
+	stream_heading.text = "Stream output"
+	stream_heading.add_theme_font_size_override("font_size", 20)
+	_stream_tab.add_child(stream_heading)
+
+	_stream_check = CheckBox.new()
+	_stream_check.text = "Enable stream output"
+	_stream_check.toggled.connect(_on_stream_enabled_toggled)
+	_stream_tab.add_child(_stream_check)
+
+	var stream_name_row := HBoxContainer.new()
+	stream_name_row.add_theme_constant_override("separation", 10)
+	_stream_tab.add_child(stream_name_row)
+	stream_name_row.add_child(_label_with("Stream name", 104))
+	_stream_name_edit = LineEdit.new()
+	_stream_name_edit.custom_minimum_size.x = 220
+	_stream_name_edit.max_length = 64
+	_stream_name_edit.placeholder_text = "Slime Party"
+	_stream_name_edit.text_submitted.connect(_on_stream_name_submitted)
+	_stream_name_edit.focus_exited.connect(_on_stream_name_focus_exited)
+	stream_name_row.add_child(_stream_name_edit)
+
+	var stream_fps_row := HBoxContainer.new()
+	stream_fps_row.add_theme_constant_override("separation", 10)
+	_stream_tab.add_child(stream_fps_row)
+	stream_fps_row.add_child(_label_with("Frame rate", 104))
+	_stream_fps_option = OptionButton.new()
+	for fps in stage.STREAM_FPS_OPTIONS:
+		_stream_fps_option.add_item("%d FPS" % int(fps))
+	_stream_fps_option.item_selected.connect(_on_stream_fps_selected)
+	stream_fps_row.add_child(_stream_fps_option)
+
+	var stream_size_hint := Label.new()
+	stream_size_hint.text = "Stream size follows the stage window."
+	stream_size_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stream_size_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stream_tab.add_child(stream_size_hint)
+
+	var stream_hint := Label.new()
+	stream_hint.text = "Linux: OBS receives this source through the obs-pwvideo plugin (PipeWire Video)."
+	stream_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stream_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stream_tab.add_child(stream_hint)
+
+	_stream_status = Label.new()
+	_stream_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stream_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stream_tab.add_child(_stream_status)
+
 	# ---- import / export tab ----
 	var export_heading := Label.new()
 	export_heading.text = "Global config"
@@ -972,6 +1040,7 @@ func sync() -> void:
 	_bg_image_fit_option.select(maxi(0, fit_idx))
 	_update_background_sections()
 	sync_interface()
+	sync_stream()
 	_tags_check.button_pressed = stage.show_tags
 	_tag_scale_slider.value = stage.tag_scale
 	_tag_scale_label.text = "%d%%" % int(round(float(stage.tag_scale) * 100.0))
@@ -1027,6 +1096,7 @@ func _on_tab_toggled(pressed: bool, tab: String) -> void:
 	_characters_tab.visible = tab == "characters"
 	_lines_tab.visible = tab == "speaking"
 	_interface_tab.visible = tab == "interface"
+	_stream_tab.visible = tab == "stream"
 	_import_export_tab.visible = tab == "import_export"
 	if tab == "characters":
 		_queue_character_list_height_update()
@@ -1034,6 +1104,8 @@ func _on_tab_toggled(pressed: bool, tab: String) -> void:
 		_load_lines()
 	elif tab == "import_export":
 		_refresh_export_files()
+	elif tab == "stream":
+		sync_stream()
 	elif tab == "characters" and _char_import_export_panel.visible:
 		_refresh_character_files()
 
@@ -1642,6 +1714,48 @@ func _update_interface_sections() -> void:
 	if stage == null or _window_size_row == null:
 		return
 	_window_size_row.visible = stage.stage_view_mode == "windowed"
+
+
+func sync_stream() -> void:
+	if stage == null or _stream_tab == null:
+		return
+	var was_loading := _loading
+	_loading = true
+	_stream_check.button_pressed = bool(stage.stream_enabled)
+	if not _stream_name_edit.has_focus():
+		_stream_name_edit.text = str(stage.stream_name)
+	var fps_idx: int = stage.STREAM_FPS_OPTIONS.find(int(stage.stream_fps))
+	_stream_fps_option.select(maxi(0, fps_idx))
+	_stream_status.text = str(stage.stream_status)
+	_loading = was_loading
+
+
+func _on_stream_enabled_toggled(pressed: bool) -> void:
+	if _loading or stage == null:
+		return
+	stage.set_stream_enabled(pressed)
+
+
+func _on_stream_name_submitted(_text: String) -> void:
+	if _loading or stage == null:
+		return
+	stage.set_stream_name(_stream_name_edit.text)
+	_stream_name_edit.text = str(stage.stream_name)
+
+
+func _on_stream_name_focus_exited() -> void:
+	if _loading or stage == null:
+		return
+	stage.set_stream_name(_stream_name_edit.text)
+	_stream_name_edit.text = str(stage.stream_name)
+
+
+func _on_stream_fps_selected(idx: int) -> void:
+	if _loading or stage == null:
+		return
+	if idx < 0 or idx >= stage.STREAM_FPS_OPTIONS.size():
+		return
+	stage.set_stream_fps(int(stage.STREAM_FPS_OPTIONS[idx]))
 
 
 func _on_stage_mode_selected(idx: int) -> void:

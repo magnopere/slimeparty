@@ -1317,7 +1317,7 @@ func _refresh_character_cosmetic_options() -> void:
 			_accessory_option.add_item(label)
 
 
-func _rebuild_cosmetic_list(list: ItemList, entries: Array[Dictionary], selected_id: String) -> String:
+func _rebuild_cosmetic_list(list: ItemList, entries: Array[Dictionary], selected_id: String, select_it: bool = true) -> String:
 	list.clear()
 	var selected_idx := -1
 	var found := false
@@ -1331,8 +1331,10 @@ func _rebuild_cosmetic_list(list: ItemList, entries: Array[Dictionary], selected
 	if not found:
 		selected_idx = 0 if entries.size() > 0 else -1
 		selected_id = str(entries[0]["id"]) if entries.size() > 0 else ""
-	if selected_idx >= 0:
+	if select_it and selected_idx >= 0:
 		list.select(selected_idx)
+	else:
+		list.deselect_all()
 	return selected_id
 
 
@@ -1341,8 +1343,8 @@ func _sync_cosmetics() -> void:
 		return
 	var was_loading := _cosmetic_loading
 	_cosmetic_loading = true
-	_selected_hat_cosmetic = _rebuild_cosmetic_list(_hat_list, stage.cosmetic_entries("hat"), _selected_hat_cosmetic)
-	_selected_accessory_cosmetic = _rebuild_cosmetic_list(_accessory_list, stage.cosmetic_entries("accessory"), _selected_accessory_cosmetic)
+	_selected_hat_cosmetic = _rebuild_cosmetic_list(_hat_list, stage.cosmetic_entries("hat"), _selected_hat_cosmetic, _active_cosmetic == "hat")
+	_selected_accessory_cosmetic = _rebuild_cosmetic_list(_accessory_list, stage.cosmetic_entries("accessory"), _selected_accessory_cosmetic, _active_cosmetic == "accessory")
 	_load_cosmetic_details()
 	_cosmetic_loading = was_loading
 
@@ -1350,8 +1352,8 @@ func _sync_cosmetics() -> void:
 func _load_cosmetic_details() -> void:
 	if stage == null or _cosmetic_preview == null:
 		return
-	_remove_hat_btn.disabled = not stage.is_custom_cosmetic("hat", _selected_hat_cosmetic)
-	_remove_accessory_btn.disabled = not stage.is_custom_cosmetic("accessory", _selected_accessory_cosmetic)
+	_remove_hat_btn.disabled = _active_cosmetic != "hat" or not stage.is_custom_cosmetic("hat", _selected_hat_cosmetic)
+	_remove_accessory_btn.disabled = _active_cosmetic != "accessory" or not stage.is_custom_cosmetic("accessory", _selected_accessory_cosmetic)
 	_cosmetic_settings_heading.text = "Hat settings" if _active_cosmetic == "hat" else "Accessory settings"
 	var selected_id := _selected_hat_cosmetic if _active_cosmetic == "hat" else _selected_accessory_cosmetic
 	var entry: Dictionary = stage.cosmetic_entry(_active_cosmetic, selected_id)
@@ -1381,10 +1383,13 @@ func _on_cosmetic_selected(idx: int, category: String) -> void:
 		return
 	var id := str(list.get_item_metadata(idx))
 	_active_cosmetic = category
+	list.select(idx)
 	if category == "hat":
 		_selected_hat_cosmetic = id
+		_accessory_list.deselect_all()
 	else:
 		_selected_accessory_cosmetic = id
+		_hat_list.deselect_all()
 	var was_loading := _cosmetic_loading
 	_cosmetic_loading = true
 	_load_cosmetic_details()

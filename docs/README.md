@@ -61,8 +61,9 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 ### Physics toys
 
 - **Balls:** adjustable scale, gravity, bounce, and friction. Balls can be dragged, bounce off walls, the floor, the top of the stage, each other, characters, and boxes, and are affected by character landings.
-- **Boxes:** solid gray blocks, 180×60 by default, with adjustable width and height. Characters can land on top of boxes, hop from them, bump their sides, and bounce off their undersides. Boxes can be dragged directly.
+- **Boxes:** solid gray blocks, 180×60 by default, with adjustable width and height. Characters can land on top of boxes, hop from them, bump their sides, and bounce off their undersides. Boxes can be dragged directly or pushed around by impulse fields.
 - **Dragging:** left-click drag moves both characters and balls with physics-based velocity, and boxes directly. Dragged characters show an ouch face.
+- **Impulse fields:** reusable radial push fields. Each field has a radius, strength, duration, and layer flags (characters, balls, boxes) and continuously pushes matching objects away from its center, with stronger force closer to the center. Fields can be fixed in place or follow a character.
 - **Collisions:** slimes bounce off each other, balls, box sides, and box undersides; shadows land on the surface beneath them rather than on boxes overhead.
 
 ### Control panel
@@ -104,7 +105,7 @@ The **Slime Party Conductor (detached)** window is a separate resizable window f
 
 - **Jump all:** adds an upward impulse to every character's current vertical velocity. It also affects characters already in the air, and stacks if pressed repeatedly.
 - **Test announcement:** fires the test announcement message at the top of the stage.
-- **Give superpowered:** gives one random character that does not already have it the **superpowered** buff for 60 seconds. The character grows to 3× size with a bright gold outline and leaves up to three trailing afterimages as it moves, which fade to gold and disappear quickly, and its hop speed and jump are doubled. An announcement says, for example, **Maple is now superpowered!** When the 60 seconds run out the buff wears off and the character returns to normal.
+- **Give superpowered:** gives one random character that does not already have it the **superpowered** buff for 60 seconds. The character grows to 3× size with a bright gold outline and leaves up to three trailing afterimages as it moves, which fade to gold and disappear quickly, and its hop speed and jump are doubled. While the buff is active it continuously repels nearby characters, balls, and boxes away from itself, stronger the closer they are. An announcement says, for example, **Maple is now superpowered!** When the 60 seconds run out the buff wears off and the character returns to normal.
 - **Party mode:** a toggle. While active it:
   - Temporarily overrides every character's accessory to sunglasses (without changing the saved accessories)
   - Projects five colored spotlight beams from the top of the stage (fairly opaque so they survive chroma keying)

@@ -153,6 +153,12 @@ const PARTY_CONFETTI_RATE := 28.0
 const BALL_COLORS: Array[Color] = [
 	Color("ff6b6b"), Color("ffd166"), Color("4dabf7"), Color("b197fc"), Color("ff922b"),
 ]
+const PHYSICS_LAYER_CHARACTERS := 1
+const PHYSICS_LAYER_BALLS := 2
+const PHYSICS_LAYER_BOXES := 4
+const PHYSICS_LAYER_ALL := 7
+const IMPULSE_MAX_SPEED := 1600.0
+const BOX_IMPULSE_DAMPING := 3.0
 const MAX_BUFF_SLOTS := 4
 const BUFF_SUPERPOWERED := "superpowered"
 const BUFF_DEFINITIONS: Dictionary = {
@@ -164,6 +170,13 @@ const BUFF_DEFINITIONS: Dictionary = {
 		"duration": 60.0,
 		"outline_color": Color("ffd700"),
 		"afterimages": true,
+		"impulse": {
+			"radius": 420.0,
+			"power": 2400.0,
+			"layers": PHYSICS_LAYER_ALL,
+			"falloff_power": 2.0,
+			"lift": 0.35,
+		},
 	},
 }
 const AFTERIMAGE_COUNT := 3
@@ -207,6 +220,7 @@ var party_mode_active := false
 var party_time := 0.0
 var party_confetti: Array[Dictionary] = []
 var party_confetti_acc := 0.0
+var impulse_fields: Array[Dictionary] = []
 var _stage_grip: Control
 var stage_container: SubViewportContainer
 var stage_viewport: SubViewport
@@ -1333,6 +1347,8 @@ func _process(delta: float) -> void:
 			_environment.update(delta, get_viewport_rect().size)
 	if drag_box_index >= 0:
 		_update_box_drag_to(get_local_mouse_position())
+	_update_impulse_fields(delta)
+	_update_boxes(delta)
 	var width := _stage_width()
 	var ground_y := _ground_y()
 	for i in characters.size():
@@ -1662,6 +1678,125 @@ func _character_has_afterimages(c: Dictionary) -> bool:
 	return false
 
 
+func spawn_impulse_field(center: Vector2, radius: float, power: float, duration: float, layers: int = PHYSICS_LAYER_ALL, opts: Dictionary = {}) -> Dictionary:
+	var field := {
+		"center": center,
+		"radius": maxf(1.0, radius),
+		"power": maxf(0.0, power),
+		"duration": maxf(0.0, duration),
+		"time_left": maxf(0.0, duration),
+		"layers": layers,
+		"follow_character": int(opts.get("follow_character", -1)),
+		"source_character": int(opts.get("source_character", -1)),
+		"buff_id": str(opts.get("buff_id", "")),
+		"falloff_power": maxf(0.01, float(opts.get("falloff_power", 2.0))),
+		"lift": maxf(0.0, float(opts.get("lift", 0.35))),
+		"affect_dragged": bool(opts.get("affect_dragged", false)),
+	}
+	impulse_fields.append(field)
+	return field
+
+
+func spawn_character_impulse_field(index: int, radius: float, power: float, duration: float, layers: int = PHYSICS_LAYER_ALL, opts: Dictionary = {}) -> Dictionary:
+	var merged: Dictionary = opts.duplicate()
+	merged["follow_character"] = index
+	merged["source_character"] = index
+	return spawn_impulse_field(Vector2.ZERO, radius, power, duration, layers, merged)
+
+
+func _remove_impulse_fields_for_buff(index: int, buff_id: String) -> void:
+	for i in range(impulse_fields.size() - 1, -1, -1):
+		var field: Dictionary = impulse_fields[i]
+		if int(field.get("source_character", -1)) == index and str(field.get("buff_id", "")) == buff_id:
+			impulse_fields.remove_at(i)
+
+
+func _update_impulse_fields(delta: float) -> void:
+	if impulse_fields.is_empty():
+		return
+	for fi in range(impulse_fields.size() - 1, -1, -1):
+		var field: Dictionary = impulse_fields[fi]
+		var time_left: float = float(field.get("time_left", 0.0))
+		var expires := false
+		if time_left > 0.0:
+			time_left = maxf(0.0, time_left - delta)
+			field["time_left"] = time_left
+			expires = time_left <= 0.0
+		_apply_impulse_field(field, delta)
+		if expires:
+			impulse_fields.remove_at(fi)
+
+
+func _apply_impulse_field(field: Dictionary, delta: float) -> void:
+	var center: Vector2 = field.get("center", Vector2.ZERO)
+	var follow: int = int(field.get("follow_character", -1))
+	if follow >= 0 and follow < characters.size():
+		var src: Dictionary = characters[follow]
+		center = Vector2(float(src["x"]), float(src["y"]) + _character_height(src) * 0.5)
+		field["center"] = center
+	var layers: int = int(field.get("layers", 0))
+	var affect_dragged: bool = bool(field.get("affect_dragged", false))
+	if layers & PHYSICS_LAYER_CHARACTERS:
+		for i in characters.size():
+			if i == int(field.get("source_character", -1)):
+				continue
+			if i == drag_index and not affect_dragged:
+				continue
+			var c: Dictionary = characters[i]
+			var target_center := Vector2(float(c["x"]), float(c["y"]) + _character_height(c) * 0.5)
+			_apply_impulse_to_character(c, center, target_center, field, delta)
+	if layers & PHYSICS_LAYER_BALLS:
+		for bi in balls.size():
+			if bi == drag_ball_index and not affect_dragged:
+				continue
+			var ball: Dictionary = balls[bi]
+			var dv: Vector2 = _impulse_delta(center, Vector2(float(ball["x"]), float(ball["y"])), field, delta)
+			if dv != Vector2.ZERO:
+				ball["vx"] = clampf(float(ball["vx"]) + dv.x, -IMPULSE_MAX_SPEED, IMPULSE_MAX_SPEED)
+				ball["vy"] = clampf(float(ball["vy"]) + dv.y, -IMPULSE_MAX_SPEED, IMPULSE_MAX_SPEED)
+	if layers & PHYSICS_LAYER_BOXES:
+		for bi in boxes.size():
+			if bi == drag_box_index and not affect_dragged:
+				continue
+			var box: Dictionary = boxes[bi]
+			var dv: Vector2 = _impulse_delta(center, Vector2(float(box["x"]), float(box["y"]) + float(box["h"]) * 0.5), field, delta)
+			if dv != Vector2.ZERO:
+				box["vx"] = clampf(float(box.get("vx", 0.0)) + dv.x, -IMPULSE_MAX_SPEED, IMPULSE_MAX_SPEED)
+				box["vy"] = clampf(float(box.get("vy", 0.0)) + dv.y, -IMPULSE_MAX_SPEED, IMPULSE_MAX_SPEED)
+
+
+func _impulse_delta(center: Vector2, target: Vector2, field: Dictionary, delta: float) -> Vector2:
+	var radius: float = float(field.get("radius", 0.0))
+	if radius <= 0.0:
+		return Vector2.ZERO
+	var offset: Vector2 = target - center
+	var dist: float = offset.length()
+	if dist >= radius:
+		return Vector2.ZERO
+	var dir: Vector2
+	if dist <= 0.001:
+		dir = Vector2.UP if is_equal_approx(target.x, center.x) else (Vector2.RIGHT if target.x > center.x else Vector2.LEFT)
+	else:
+		dir = offset / dist
+	var proximity: float = 1.0 - clampf(dist / radius, 0.0, 1.0)
+	var strength: float = float(field.get("power", 0.0)) * pow(proximity, float(field.get("falloff_power", 2.0)))
+	return dir * strength * delta
+
+
+func _apply_impulse_to_character(c: Dictionary, center: Vector2, target_center: Vector2, field: Dictionary, delta: float) -> void:
+	var dv: Vector2 = _impulse_delta(center, target_center, field, delta)
+	if dv == Vector2.ZERO:
+		return
+	var support: float = _support_height_for(c)
+	var grounded: bool = float(c["y"]) <= support + 0.01 and float(c["vy"]) <= 0.0
+	c["vx"] = clampf(float(c["vx"]) + dv.x, -IMPULSE_MAX_SPEED, IMPULSE_MAX_SPEED)
+	if grounded:
+		var launch: float = absf(dv.x) * float(field.get("lift", 0.35))
+		c["vy"] = clampf(maxf(float(c["vy"]), maxf(launch, dv.y)), -IMPULSE_MAX_SPEED, IMPULSE_MAX_SPEED)
+	else:
+		c["vy"] = clampf(float(c["vy"]) + dv.y, -IMPULSE_MAX_SPEED, IMPULSE_MAX_SPEED)
+
+
 func _update_character_afterimages(c: Dictionary, delta: float) -> void:
 	if not _character_has_afterimages(c):
 		if not c.get("afterimages", []).is_empty():
@@ -1718,6 +1853,7 @@ func grant_buff(index: int, buff_id: String) -> bool:
 		timers[buff_id] = duration
 	else:
 		timers.erase(buff_id)
+	_spawn_buff_impulse_field(index, buff_id, def)
 	# Keep the enlarged character within the stage bounds.
 	var half_w: float = _character_width(c) * 0.5 + 6.0
 	var right: float = _stage_width() - half_w
@@ -1753,10 +1889,31 @@ func remove_buff(index: int, buff_id: String) -> bool:
 	if at < 0:
 		return false
 	buffs.remove_at(at)
+	_remove_impulse_fields_for_buff(index, buff_id)
 	queue_redraw()
 	if stage_view != null:
 		stage_view.queue_redraw()
 	return true
+
+
+func _spawn_buff_impulse_field(index: int, buff_id: String, def: Dictionary) -> void:
+	var impulse = def.get("impulse", null)
+	if typeof(impulse) != TYPE_DICTIONARY:
+		return
+	var duration: float = maxf(0.0, float(def.get("duration", 0.0)))
+	spawn_character_impulse_field(
+		index,
+		float(impulse.get("radius", 200.0)),
+		float(impulse.get("power", 1000.0)),
+		duration,
+		int(impulse.get("layers", PHYSICS_LAYER_ALL)),
+		{
+			"buff_id": buff_id,
+			"falloff_power": float(impulse.get("falloff_power", 2.0)),
+			"lift": float(impulse.get("lift", 0.35)),
+			"affect_dragged": bool(impulse.get("affect_dragged", false)),
+		}
+	)
 
 
 func trigger_random_buff() -> void:
@@ -1929,6 +2086,8 @@ func _begin_box_drag(pos: Vector2) -> bool:
 		return false
 	drag_box_index = idx
 	var b: Dictionary = boxes[idx]
+	b["vx"] = 0.0
+	b["vy"] = 0.0
 	var ground_y := _ground_y()
 	drag_offset = Vector2(float(b["x"]) - pos.x, (ground_y - (float(b["y"]) + float(b["h"]) * 0.5)) - pos.y)
 	Input.set_default_cursor_shape(Input.CURSOR_DRAG)
@@ -3292,7 +3451,56 @@ func spawn_box(pos: Vector2) -> void:
 		"y": 0.0,
 		"w": w,
 		"h": h,
+		"vx": 0.0,
+		"vy": 0.0,
 	})
+
+
+func _update_boxes(delta: float) -> void:
+	if boxes.is_empty():
+		return
+	var width := _stage_width()
+	var ground_y := _ground_y()
+	for bi in boxes.size():
+		if bi == drag_box_index:
+			continue
+		var b: Dictionary = boxes[bi]
+		var vx: float = float(b.get("vx", 0.0))
+		var vy: float = float(b.get("vy", 0.0))
+		if absf(vx) < 0.01 and absf(vy) < 0.01:
+			b["vx"] = 0.0
+			b["vy"] = 0.0
+			continue
+		var w: float = float(b["w"])
+		var h: float = float(b["h"])
+		var min_x: float = w * 0.5
+		var max_x: float = maxf(min_x, width - w * 0.5)
+		var nx: float = float(b["x"]) + vx * delta
+		if nx < min_x:
+			nx = min_x
+			vx = 0.0
+		elif nx > max_x:
+			nx = max_x
+			vx = 0.0
+		var max_y: float = maxf(0.0, ground_y - h)
+		var ny: float = float(b["y"]) + vy * delta
+		if ny < 0.0:
+			ny = 0.0
+			vy = 0.0
+		elif ny > max_y:
+			ny = max_y
+			vy = 0.0
+		b["x"] = nx
+		b["y"] = ny
+		var damping: float = exp(-BOX_IMPULSE_DAMPING * delta)
+		vx *= damping
+		vy *= damping
+		if absf(vx) < 0.5:
+			vx = 0.0
+		if absf(vy) < 0.5:
+			vy = 0.0
+		b["vx"] = vx
+		b["vy"] = vy
 
 
 func spawn_ball(pos: Vector2) -> void:

@@ -42,6 +42,8 @@ cd slimeparty
 godot --path .
 ```
 
+Or double-click **`run.sh`** in the project folder (or run `./run.sh` in a terminal).
+
 Slime Party opens to the stage, windowed at 1280×720, with the control panel hidden. Dismiss the welcome splash, then right-click the stage or press **F1** to open the control panel. On first launch it loads the shipped `saves/global/default.json` (Slimey on the clouds background, also listed as `default.json` in Import/Export); after that it loads and saves your own config in Godot's user data directory as `slimeparty_config.json`.
 
 To use it as an overlay, capture the Slime Party stage window (or your display) in OBS and apply a chroma key that matches the stage background. Slime Party does not include built-in OBS integration.

@@ -12,7 +12,7 @@ On Linux, Slime Party can also publish a transparent, stage-only video stream ov
 - **Changelog:** [CHANGELOG.md](../CHANGELOG.md)
 - **By:** 2026 custom.fish
 - **Built with:** Godot 4.7.2 (Mobile/Vulkan renderer)
-- **Style:** Windows 95-inspired control windows
+- **Style:** beveled desktop-style control windows
 - **Platform:** Built and tested on Linux with Wayland; window behavior may vary by compositor. Direct stream output is currently Linux-only.
 
 ![Slime Party stage](screenshots/01-stage.png)
@@ -69,7 +69,7 @@ The overlay layer also supports top-of-screen announcements and emote images. An
 
 ### Control panel
 
-The **Slime Party Controls (detached)** window is hidden at startup. Open it by pressing F1 or choosing **Open control panel (detached)** from the stage context menu. It is a resizable Win95-style panel with eight main tabs. Its title bar has the close X with a `Hide (F1)` hint beside it, and F1 hides the window from the stage as well.
+The **Slime Party Controls (detached)** window is hidden at startup. Open it by pressing F1 or choosing **Open control panel (detached)** from the stage context menu. It is a resizable beveled panel with eight main tabs. Its title bar has the close X with a `Hide (F1)` hint beside it, and F1 hides the window from the stage as well.
 
 The same panel can be opened inside the stage from the context menu (**Open control panel**). It uses the same controls, has a title without “(detached)”, can be dragged by its title bar and resized with its corner grip inside the stage, and mirrors the detached window in real time. If the two ever disagree, the detached window is treated as the precedence copy.
 
@@ -118,9 +118,9 @@ The **Slime Party Conductor (detached)** window is a separate resizable window f
 
 Right-clicking empty stage background opens a context menu with **Open control panel**, **Open conductor**, **Open control panel (detached)**, **Open conductor (detached)**, **Spawn slime**, **Spawn ball**, **Spawn box**, **About**, and **Exit**. Right-clicking characters, balls, or boxes opens object-specific menus for deleting or editing that object.
 
-The welcome splash shown at startup is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, and tagline. Below the blue panel is the tip: **Right-click the stage or press F1 to open the control panel.** It closes via OK, the X, Escape/Enter/Space, clicking outside, or F1/right-click (which also opens the control panel or menu); dismissing it fires a **Welcome to Slime Party!** announcement. On a fresh install the stage behind it shows Slimey on the clouds background from `saves/global/default.json`.
+The welcome splash shown at startup is a centered dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, and tagline. Below the blue panel is the tip: **Right-click the stage or press F1 to open the control panel.** It closes via OK, the X, Escape/Enter/Space, clicking outside, or F1/right-click (which also opens the control panel or menu); dismissing it fires a **Welcome to Slime Party!** announcement. On a fresh install the stage behind it shows Slimey on the clouds background from `saves/global/default.json`.
 
-The About splash is a centered Win95-style dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.5 • 2026 custom.fish**. Below the blue panel, before the OK button, are the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
+The About splash is a centered dialog with a blue panel containing the CRT-and-slime logo, the Slime Party title, tagline, and version line **Version 0.5 • 2026 custom.fish**. Below the blue panel, before the OK button, are the latest changelog entries. It closes via OK, the X, Escape/Enter/Space, or clicking outside. As a small easter egg, hovering over **Exit** makes every slime show its ouch face.
 
 ### Persistence
 

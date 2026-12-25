@@ -6,36 +6,61 @@
 [![Godot 4.7.2](https://img.shields.io/badge/Godot-4.7.2-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-**A little chroma-key cast for your stream.**
-
-Slime Party is a desktop toy built with Godot 4.7.2. It puts pixel-art slimes — or your own custom sprites — along the bottom of a chroma-key stage. Capture the stage in OBS, key out the background, and let the little guys hang out over your stream or desktop.
+Slime Party is a Godot 4.7.2 desktop app that draws pixel-art characters along the bottom of a stage window. The stage can be captured in OBS with a chroma key, or on Linux published as a transparent video stream over PipeWire.
 
 ## Alpha notice
 
-**Slime Party is alpha software and has not been released yet.** Expect rough edges, unfinished features, and breaking changes. The source is public so you can try it, poke at it, and follow along while it comes together.
+Unreleased alpha software. Features and file formats can change.
 
-**Platform note:** Slime Party is built in Godot, so there shouldn't be compatibility issues across systems. However, it is currently being developed on Linux with Wayland. Window behavior may vary with different compositors, so you may run into window issues while it is alpha; those will be addressed in proper releases for different systems. Direct stream output is currently Linux-only.
+## Compatibility
 
-![Slime Party stage with slimes, hats, speech bubbles, a box, and a ball](docs/screenshots/01-stage.png)
+- Developed and tested on Linux with Wayland (`mango`); XWayland is available on this host.
+- Window behaviour may vary by compositor. Detached control and conductor windows are used.
+- Not tested on Windows or macOS.
+- Direct stream output is Linux-only. The bundled GDExtension only ships Linux binaries; Windows (Spout2) and macOS (Syphon) are not enabled.
+- Stream output requires Godot's Mobile/Vulkan renderer (`RenderingDevice`). It does not run under the Compatibility renderer or headless.
+- The project uses Godot 4.7.2.
 
-## What it does
+![Slime Party stage](docs/screenshots/01-stage.png)
 
-- **Slimes and custom sprites** — procedural pixel slimes with adjustable name, speed, jump, scale, and body color, plus custom character sprites with optional blink, ouch, and happy variants.
-- **Hats and accessories** — Santa hats, Golden crowns, Ghastly Gibuses, and sunglasses, plus custom hat and accessory images from the **Cosmetics** tab. Custom sprites get a drag-to-place attachment editor with separate hat and accessory scale controls.
-- **Name tags and speech** — configurable name tags, editable global speech lines, speech bubbles, and top-of-screen announcements. Characters occasionally chatter on their own, or when you click them.
-- **Buffs and physics toys** — balls and boxes with adjustable physics. Characters hop, bounce, squish, collide, get dragged around, and bounce off each other. The **superpowered** buff makes a character huge, fast, and magnetic, pushing nearby characters, balls, and boxes away with an impulse field.
-- **Windows 95 controls** — a tabbed control panel (hidden at startup; open with F1 or the stage menu) for global, background, character, cosmetics, speaking, interface, output, and import/export settings, with a scrollable character list and a live square character preview, plus a separate Conductor window for firing stage events. The Interface tab switches the stage between windowed, full screen, and borderless window full screen, and lets you set the window size when windowed. Both the control panel and conductor can also be opened in-stage from the context menu for full-screen use.
-- **Config import/export** — save/load full global snapshots (including every character) under `saves/global`, and reusable per-character schemas under `saves/characters` from the Characters tab.
-- **Conductor events** — **Jump all**, **Test announcement**, **Give superpowered**, and **Party mode** (colored spotlights, falling confetti, and temporary sunglasses for everyone).
-- **Backgrounds** — solid chroma-key colors (green, blue, magenta, black, or custom), animated environments (drifting clouds, twinkling stars), or a custom image with centered fill or stretch scaling.
-- **Direct stream output (Linux)** — publishes the stage as a transparent video source over PipeWire for OBS, using OBS's built-in **Video Capture Device (PipeWire)** source. The background, control panel, conductor, dialogs, and other UI are left out of the stream; slimes, boxes, balls, speech, name tags, announcements, and party effects are included. The stream size follows the stage window, and OBS keeps the format selected for its PipeWire source while attached. The stream can be capped at 30 or 60 FPS.
-- **Default startup config** — ships as `saves/global/default.json`: Slimey, a red slime in sunglasses, on the animated Sky with clouds background. First launch loads it; after that Slime Party remembers your own saved config. The default also appears in the Import/Export list as `default.json`.
+## Video output
 
-![Party mode with spotlights, confetti, and sunglasses](docs/screenshots/02-party-mode.png)
+### Chroma key (all platforms)
+
+- Capture the Slime Party stage window or your display in OBS.
+- Apply a chroma key matching the stage background.
+- The stage background is a solid colour (green, blue, magenta, black, custom), an animated sky/space environment, or a custom image.
+
+### Direct stream output (Linux)
+
+- The stream contains only the stage world: characters, custom sprites, hats, accessories, balls, boxes, name tags, speech bubbles, announcements, and party effects.
+- It excludes the stage background, control panel, conductor, dialogs, context menu, welcome splash, About dialog, and resize grip.
+- OBS receives it through the built-in **Video Capture Device (PipeWire)** source (the PipeWire camera portal). `obs-pwvideo` does not see this node.
+- The source is listed under the stream name set in the Output tab (default `Slime Party`).
+- Stream resolution follows the stage window size. While OBS is attached, its camera source keeps the resolution selected for that source; the stage is scaled into that resolution instead. Reselect the source's format or re-add the source to change the OBS resolution.
+- Renaming the stream while it is active saves the new name but leaves the live node running; the new name applies the next time the stream starts.
+- Frame rate cap is 30 or 60 FPS (set in the Output tab).
+- Stream output can be disabled in the Output tab.
+
+## Features
+
+- Procedural pixel slimes with name, speed, jump, scale, and body colour.
+- Custom character sprites with optional blink, ouch, and happy variants.
+- Hats and accessories: Santa hat, Golden crown, Ghastly Gibus, sunglasses, and custom images from the Cosmetics tab.
+- Custom-sprite attachment points and hat/accessory scale controls.
+- Name tags, editable speech lines, speech bubbles, and top-of-screen announcements.
+- Balls and boxes with adjustable physics.
+- Buffs, including **superpowered**: 3× scale, doubled speed and jump, gold outline, trailing afterimages, and a radial impulse field that pushes characters, balls, and boxes away.
+- Backgrounds: solid colour, animated sky/space, or custom image (centered fill or stretch).
+- Control panel with Global, Background, Characters, Cosmetics, Speaking, Interface, Output, and Import/Export tabs. Hidden at startup; open with F1 or the stage menu.
+- Conductor window with Jump all, Test announcement, Give superpowered, and Party mode.
+- Interface tab for windowed, full screen, or borderless window full screen, plus window size while windowed (session-only).
+- Global config import/export in `saves/global/` and per-character schemas in `saves/characters/`.
+- Shipped startup config `saves/global/default.json` (Slimey on the clouds background). Used on first launch; later launches load the user config.
 
 ## Run from source
 
-You'll need [Godot 4.7.2](https://godotengine.org/) (the standard build is fine).
+Godot 4.7.2 is required.
 
 ```bash
 git clone https://github.com/magnopere/slimeparty.git
@@ -43,23 +68,21 @@ cd slimeparty
 godot --path .
 ```
 
-Or double-click **`run.sh`** in the project folder (or run `./run.sh` in a terminal).
+Or run `./run.sh` (also usable by double-click).
 
-Slime Party opens to the stage, windowed at 1280×720, with the control panel hidden. Dismiss the welcome splash, then right-click the stage or press **F1** to open the control panel. On first launch it loads the shipped `saves/global/default.json` (Slimey on the clouds background, also listed as `default.json` in Import/Export); after that it loads and saves your own config in Godot's user data directory as `slimeparty_config.json`.
-
-To use it as an overlay, capture the Slime Party stage window (or your display) in OBS and apply a chroma key that matches the stage background. On Linux, you can instead use the direct stream output: add a **Video Capture Device (PipeWire)** source in OBS and pick the stream name shown in the Output tab. That source is transparent and contains only the stage, so no chroma key is needed.
+On launch the stage opens at 1280×720, the control panel is hidden, and a welcome splash is shown. Right-click the stage or press **F1** to open the control panel. The user config is saved as `slimeparty_config.json` in Godot's user data directory.
 
 ## More screenshots and docs
 
-The full feature overview and screenshot gallery are in [docs/README.md](docs/README.md). The documentation screenshots live in [docs/screenshots](docs/screenshots).
+The full feature write-up and screenshot gallery are in [docs/README.md](docs/README.md).
 
-![Control panel with character list, live preview, and custom sprite attachments](docs/screenshots/05-control-panel-characters.png)
+![Control panel](docs/screenshots/05-control-panel-characters.png)
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Do whatever you like with it.
+MIT — see [LICENSE](LICENSE).
 
-The stream output addon is a fork of [SpectatorStreamExporter](https://github.com/Quiet-Terminal-Interactive/SpectatorStreamExporter) (MIT); its license is in `addons/spectator_stream_exporter/LICENSE`, and fork notes/build instructions are in `addons/spectator_stream_exporter/FORK.md`.
+The stream output addon is a fork of [SpectatorStreamExporter](https://github.com/Quiet-Terminal-Interactive/SpectatorStreamExporter) (MIT). Its license is in `addons/spectator_stream_exporter/LICENSE`; fork notes and build instructions are in `addons/spectator_stream_exporter/FORK.md`.
 
 Version history is in [CHANGELOG.md](CHANGELOG.md).
 

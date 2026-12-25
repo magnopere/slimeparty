@@ -143,6 +143,13 @@ func _ready() -> void:
 	call_deferred("_queue_character_list_height_update")
 
 
+func _set_line_text(edit: LineEdit, text: String) -> void:
+	# Assigning identical text would still reset the caret, which breaks
+	# typing while a live panel refresh is running.
+	if edit != null and edit.text != text:
+		edit.text = text
+
+
 func _label_with(text: String, min_width: float) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -1184,6 +1191,38 @@ func sync() -> void:
 	if stage == null:
 		return
 	_loading = true
+	_list.clear()
+	for c in stage.characters:
+		var nm := str(c["name"])
+		_list.add_item(nm if nm != "" else "(unnamed)")
+	if _selected >= stage.characters.size():
+		_selected = stage.characters.size() - 1
+	if _selected < 0 and stage.characters.size() > 0:
+		_selected = 0
+	if _selected >= 0:
+		_list.select(_selected)
+	_loading = false
+	_refresh_character_cosmetic_options()
+	_load_lines()
+	_sync_cosmetics()
+	refresh_values()
+
+
+# Update the values shown by the controls without rebuilding lists or
+# dropdowns. Called on every edit so both panel copies mirror each other
+# without the cost of a full structural sync.
+func refresh_values() -> void:
+	if stage == null:
+		return
+	# A structural change happened elsewhere (for example a character was
+	# added from the stage context menu). Fall back to the full sync.
+	if _list.item_count != stage.characters.size() \
+			or _lines_list.item_count != stage.speech_lines.size() \
+			or _hat_list.item_count != stage.cosmetic_entries("hat").size() \
+			or _accessory_list.item_count != stage.cosmetic_entries("accessory").size():
+		sync()
+		return
+	_loading = true
 	_bg_picker.color = stage.key_color
 	var preset_idx: int = stage.KEY_PRESETS.size()
 	for i in stage.KEY_PRESETS.size():
@@ -1195,7 +1234,8 @@ func sync() -> void:
 	_bg_mode_option.select(maxi(0, mode_idx))
 	var environment_idx: int = stage.BACKGROUND_ENVIRONMENTS.find(stage.background_environment)
 	_bg_environment_option.select(maxi(0, environment_idx))
-	_bg_image_edit.text = stage.background_image_path
+	if _bg_image_edit.text != stage.background_image_path:
+		_bg_image_edit.text = stage.background_image_path
 	var fit_idx: int = stage.BACKGROUND_IMAGE_FITS.find(stage.background_image_fit)
 	_bg_image_fit_option.select(maxi(0, fit_idx))
 	_update_background_sections()
@@ -1212,21 +1252,44 @@ func sync() -> void:
 	_speech_duration_label.text = "%.2f s" % float(stage.speech_duration)
 	_speech_font_option.select(clampi(int(stage.speech_font_index), 0, _speech_font_option.item_count - 1))
 	_tag_font_option.select(clampi(int(stage.tag_font_index), 0, _tag_font_option.item_count - 1))
-	_list.clear()
-	for c in stage.characters:
-		var nm := str(c["name"])
-		_list.add_item(nm if nm != "" else "(unnamed)")
-	if _selected >= stage.characters.size():
-		_selected = stage.characters.size() - 1
-	if _selected < 0 and stage.characters.size() > 0:
-		_selected = 0
-	if _selected >= 0:
-		_list.select(_selected)
 	_loading = false
+	if _selected >= 0 and _selected < stage.characters.size() and _selected < _list.item_count:
+		var nm2 := str(stage.characters[_selected]["name"])
+		var shown := nm2 if nm2 != "" else "(unnamed)"
+		if _list.get_item_text(_selected) != shown:
+			_list.set_item_text(_selected, shown)
 	_refresh_character_cosmetic_options()
 	_load_editor()
-	_load_lines()
-	_sync_cosmetics()
+	_refresh_selected_line()
+	_refresh_cosmetic_labels()
+	_load_cosmetic_details()
+
+
+func _refresh_selected_line() -> void:
+	if _lines_list == null or _selected_line < 0 or _selected_line >= stage.speech_lines.size():
+		return
+	var text := str(stage.speech_lines[_selected_line])
+	var shown := text if text.strip_edges() != "" else "(empty)"
+	if _selected_line < _lines_list.item_count and _lines_list.get_item_text(_selected_line) != shown:
+		_lines_list.set_item_text(_selected_line, shown)
+	if _line_edit != null and not _line_edit.has_focus() and _line_edit.text != text:
+		_line_edit.text = text
+
+
+func _refresh_cosmetic_labels() -> void:
+	if stage == null or _hat_list == null or _accessory_list == null:
+		return
+	_refresh_cosmetic_list_labels(_hat_list, stage.cosmetic_entries("hat"))
+	_refresh_cosmetic_list_labels(_accessory_list, stage.cosmetic_entries("accessory"))
+
+
+func _refresh_cosmetic_list_labels(list: ItemList, entries: Array[Dictionary]) -> void:
+	if list.item_count != entries.size():
+		return
+	for i in entries.size():
+		var label := str(entries[i]["label"])
+		if list.get_item_text(i) != label:
+			list.set_item_text(i, label)
 
 
 func _load_lines() -> void:
@@ -1308,13 +1371,22 @@ func _refresh_character_cosmetic_options() -> void:
 	if stage == null:
 		return
 	if _hat_option != null:
-		_hat_option.clear()
-		for label in stage.hat_labels():
-			_hat_option.add_item(label)
+		_sync_option_labels(_hat_option, stage.hat_labels())
 	if _accessory_option != null:
-		_accessory_option.clear()
-		for label in stage.accessory_labels():
-			_accessory_option.add_item(label)
+		_sync_option_labels(_accessory_option, stage.accessory_labels())
+
+
+func _sync_option_labels(option: OptionButton, labels: Array[String]) -> void:
+	if option == null:
+		return
+	if option.item_count != labels.size():
+		option.clear()
+		for label in labels:
+			option.add_item(label)
+		return
+	for i in labels.size():
+		if option.get_item_text(i) != labels[i]:
+			option.set_item_text(i, labels[i])
 
 
 func _rebuild_cosmetic_list(list: ItemList, entries: Array[Dictionary], selected_id: String, select_it: bool = true) -> String:
@@ -1612,7 +1684,7 @@ func _on_line_text_changed(text: String) -> void:
 	stage.speech_lines[_selected_line] = text
 	if _selected_line < _lines_list.item_count:
 		_lines_list.set_item_text(_selected_line, text if text.strip_edges() != "" else "(empty)")
-	stage.save_config()
+	stage.queue_save_config()
 
 
 func _on_line_add() -> void:
@@ -1649,10 +1721,7 @@ func select_character(index: int) -> void:
 func refresh_from_stage() -> void:
 	if stage == null:
 		return
-	if _selected >= 0 and _selected < stage.characters.size():
-		var nm := str(stage.characters[_selected]["name"])
-		_list.set_item_text(_selected, nm if nm != "" else "(unnamed)")
-	_load_editor()
+	refresh_values()
 
 
 func _load_editor() -> void:
@@ -1666,7 +1735,7 @@ func _load_editor() -> void:
 		return
 	var c: Dictionary = stage.characters[_selected]
 	_loading = true
-	_name_edit.text = str(c["name"])
+	_set_line_text(_name_edit, str(c["name"]))
 	_speed_slider.value = float(c["speed"])
 	_speed_label.text = "%d%%" % int(round(float(c["speed"])))
 	_jump_slider.value = float(c["jump"])
@@ -1685,12 +1754,12 @@ func _load_editor() -> void:
 	if accessory_idx < 0:
 		accessory_idx = 0
 	_accessory_option.select(accessory_idx)
-	_sprite_edit.text = str(c["sprite"])
-	_sprite_blink_edit.text = str(c.get("sprite_blink", ""))
+	_set_line_text(_sprite_edit, str(c["sprite"]))
+	_set_line_text(_sprite_blink_edit, str(c.get("sprite_blink", "")))
 	_sprite_blink_check.button_pressed = bool(c.get("sprite_blink_on", false))
-	_sprite_ouch_edit.text = str(c.get("sprite_ouch", ""))
+	_set_line_text(_sprite_ouch_edit, str(c.get("sprite_ouch", "")))
 	_sprite_ouch_check.button_pressed = bool(c.get("sprite_ouch_on", false))
-	_sprite_happy_edit.text = str(c.get("sprite_happy", ""))
+	_set_line_text(_sprite_happy_edit, str(c.get("sprite_happy", "")))
 	_sprite_happy_check.button_pressed = bool(c.get("sprite_happy_on", false))
 	for key in _color_buttons:
 		_color_buttons[key].color = c[key]
@@ -1770,7 +1839,7 @@ func _on_attachment_finished() -> void:
 		return
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1783,7 +1852,7 @@ func _on_hat_scale_changed(v: float) -> void:
 	_attachment_selector.queue_redraw()
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1796,7 +1865,7 @@ func _on_accessory_scale_changed(v: float) -> void:
 	_attachment_selector.queue_redraw()
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1843,7 +1912,7 @@ func _on_name_changed(text: String) -> void:
 	_list.set_item_text(_selected, text if text != "" else "(unnamed)")
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1854,7 +1923,7 @@ func _on_speed_changed(v: float) -> void:
 	stage.characters[_selected]["speed"] = v
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1865,7 +1934,7 @@ func _on_jump_changed(v: float) -> void:
 	stage.characters[_selected]["jump"] = v
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1876,7 +1945,7 @@ func _on_scale_changed(v: float) -> void:
 	stage.characters[_selected]["scale"] = v
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1889,7 +1958,7 @@ func _on_hat_selected(idx: int) -> void:
 	stage.characters[_selected]["hat"] = ids[idx]
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	_refresh_preview()
 	stage.sync_slime_dialog()
 
@@ -1903,7 +1972,7 @@ func _on_accessory_selected(idx: int) -> void:
 	stage.characters[_selected]["accessory"] = ids[idx]
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	_refresh_preview()
 	stage.sync_slime_dialog()
 
@@ -1930,7 +1999,7 @@ func _on_sprite_path_changed(text: String) -> void:
 	_refresh_preview()
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1940,7 +2009,7 @@ func _on_sprite_variant_path_changed(text: String, key: String) -> void:
 	stage.characters[_selected][key] = text
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1950,7 +2019,7 @@ func _on_sprite_blink_toggled(pressed: bool) -> void:
 	stage.characters[_selected]["sprite_blink_on"] = pressed
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1960,7 +2029,7 @@ func _on_sprite_ouch_toggled(pressed: bool) -> void:
 	stage.characters[_selected]["sprite_ouch_on"] = pressed
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -1970,7 +2039,7 @@ func _on_sprite_happy_toggled(pressed: bool) -> void:
 	stage.characters[_selected]["sprite_happy_on"] = pressed
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -2014,7 +2083,7 @@ func _set_sprite_variant(key: String, path: String) -> void:
 		_refresh_preview()
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -2024,7 +2093,7 @@ func _on_color_changed(key: String, color: Color) -> void:
 	stage.characters[_selected][key] = color
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()
 	stage.sync_slime_dialog()
 
 
@@ -2041,8 +2110,8 @@ func sync_window_size_fields() -> void:
 	if stage == null or _window_width_edit == null:
 		return
 	var sz: Vector2i = stage.get_window().size
-	_window_width_edit.text = str(sz.x)
-	_window_height_edit.text = str(sz.y)
+	_set_line_text(_window_width_edit, str(sz.x))
+	_set_line_text(_window_height_edit, str(sz.y))
 
 
 func _update_interface_sections() -> void:
@@ -2216,4 +2285,4 @@ func _on_tags_toggled(pressed: bool) -> void:
 	stage.show_tags = pressed
 	stage.queue_redraw()
 	_refresh_character_preview()
-	stage.save_config()
+	stage.queue_save_config()

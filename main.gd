@@ -31,6 +31,7 @@ const STREAM_FPS_OPTIONS: Array[int] = [30, 60]
 const DEFAULT_STREAM_NAME := "Slime Party"
 const STREAM_EXTENSION_PATH := "res://addons/spectator_stream_exporter/spectator_stream_exporter.gdextension"
 const TARGET_FPS := 60
+const CONFIG_SAVE_DEBOUNCE := 0.2
 const BACKGROUND_MODES: Array[String] = ["solid", "animated", "image"]
 const BACKGROUND_MODE_LABELS: Array[String] = ["Solid color", "Animated", "Custom image"]
 const BACKGROUND_ENVIRONMENTS: Array[String] = ["sky", "space"]
@@ -230,6 +231,8 @@ var stage_control_panel
 var stage_conductor_panel
 var conductor_status := "Ready"
 var _syncing_control_panels := false
+var _config_save_pending := false
+var _config_save_timer := 0.0
 var about_dialog: PanelContainer
 var welcome_dialog: PanelContainer
 var party_mode_active := false
@@ -486,9 +489,9 @@ func _sync_control_panels() -> void:
 	_syncing_control_panels = true
 	# Embedded first, detached last: the detached panel is the precedence copy.
 	if stage_control_panel != null and is_instance_valid(stage_control_panel):
-		stage_control_panel.sync()
+		stage_control_panel.refresh_from_stage()
 	if control_panel != null and is_instance_valid(control_panel):
-		control_panel.sync()
+		control_panel.refresh_from_stage()
 	_syncing_control_panels = false
 
 
@@ -806,7 +809,7 @@ func remove_character(index: int) -> void:
 func set_key_color(c: Color) -> void:
 	key_color = c
 	queue_redraw()
-	save_config()
+	queue_save_config()
 
 
 func _normalize_background_mode(mode: String) -> String:
@@ -837,7 +840,7 @@ func set_background_environment(environment_name: String) -> void:
 func set_background_image(path: String) -> void:
 	background_image_path = path
 	queue_redraw()
-	save_config()
+	queue_save_config()
 
 
 func set_background_image_fit(fit: String) -> void:
@@ -870,12 +873,12 @@ func notify_environment(event_name: String, data: Dictionary = {}) -> void:
 func set_tag_scale(v: float) -> void:
 	tag_scale = clampf(v, 0.5, 2.5)
 	queue_redraw()
-	save_config()
+	queue_save_config()
 
 
 func set_ouch_threshold(v: float) -> void:
 	ouch_threshold = clampf(v, 50.0, 1200.0)
-	save_config()
+	queue_save_config()
 
 
 func set_party_mode(enabled: bool) -> void:
@@ -899,12 +902,12 @@ func set_tag_font(index: int) -> void:
 
 func set_speech_bubble_scale(v: float) -> void:
 	speech_bubble_scale = clampf(v, 0.5, 2.0)
-	save_config()
+	queue_save_config()
 
 
 func set_speech_duration(v: float) -> void:
 	speech_duration = clampf(v, 1.0, 10.0)
-	save_config()
+	queue_save_config()
 
 
 func set_speech_font(index: int) -> void:
@@ -1003,7 +1006,18 @@ func _character_from_save_dict(item: Dictionary, width: float) -> Dictionary:
 	return c
 
 
+func queue_save_config() -> void:
+	# Interactive edits (slider drags, typing, live dragging) call this. The
+	# panels still mirror each other immediately, but the JSON write is
+	# deferred until the edit settles.
+	_config_save_pending = true
+	_config_save_timer = CONFIG_SAVE_DEBOUNCE
+	_sync_control_panels()
+
+
 func save_config() -> void:
+	_config_save_pending = false
+	_config_save_timer = 0.0
 	var out := {
 		"version": 2,
 		"key_color": key_color.to_html(false),
@@ -1510,6 +1524,10 @@ func _process(delta: float) -> void:
 					stream_exporter.restart()
 	if stage_view != null:
 		stage_view.queue_redraw()
+	if _config_save_pending:
+		_config_save_timer = maxf(0.0, _config_save_timer - delta)
+		if _config_save_timer == 0.0:
+			save_config()
 	queue_redraw()
 
 
@@ -3369,7 +3387,7 @@ func sync_slime_dialog() -> void:
 
 func _after_slime_dialog_edit() -> void:
 	queue_redraw()
-	save_config()
+	queue_save_config()
 	_update_slime_dialog_sprite_controls()
 	if control_panel != null:
 		_slime_dialog_suppress_sync = true
@@ -4294,7 +4312,7 @@ func rename_custom_cosmetic(category: String, id: String, new_name: String) -> b
 	if str(item.get("name", "")) == clean:
 		return false
 	item["name"] = clean
-	save_config()
+	queue_save_config()
 	queue_redraw()
 	return true
 
@@ -4308,7 +4326,7 @@ func set_custom_cosmetic_path(category: String, id: String, path: String) -> boo
 		return false
 	item["path"] = clean
 	_invalidate_cosmetic_textures()
-	save_config()
+	queue_save_config()
 	queue_redraw()
 	return true
 

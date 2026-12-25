@@ -88,4 +88,4 @@ Version history is in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-**Version 0.5** · 2026 custom.fish · Not released yet — alpha source only
+**Version 0.6** · 2026 custom.fish · Not released yet — alpha source only

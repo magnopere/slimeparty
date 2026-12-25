@@ -208,6 +208,7 @@ bool SpectatorStreamExporter::engage() {
     cfg.stream_name = m_stream_name.utf8().get_data();
     cfg.width = m_last_width;
     cfg.height = m_last_height;
+    cfg.framerate = m_target_fps > 0 ? (uint32_t)m_target_fps : 60;
     cfg.godot_format = 0;
 
     spectator::BackendCallbacks cbs;

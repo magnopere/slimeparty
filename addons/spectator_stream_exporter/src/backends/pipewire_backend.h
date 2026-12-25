@@ -62,10 +62,24 @@ private:
         uint32_t stride = 0;
         uint64_t frame_index = 0;
     };
-    static constexpr size_t kPendingCapacity = 3;
+    // Only the newest frame is kept: older pending frames are stale and
+    // would otherwise add latency and memory churn without improving output.
+    static constexpr size_t kPendingCapacity = 1;
+    static constexpr size_t kFreeBufferCapacity = 4;
 
     std::mutex m_pending_mutex;
     std::deque<PendingFrame> m_pending_queue;
+    // Reusable frame buffers. push_frame/on_stream_process move buffers
+    // between the pending queue and this pool instead of allocating a fresh
+    // frame-sized vector every frame.
+    std::vector<std::vector<uint8_t>> m_free_buffers;
+    // Precomputed horizontal source byte offsets for the letterbox scale.
+    // Owned by the frame worker thread (only push_frame reads or rebuilds it).
+    std::vector<uint32_t> m_x_offsets;
+    uint32_t m_map_src_width = 0;
+    uint32_t m_map_src_height = 0;
+    uint32_t m_map_dst_width = 0;
+    uint32_t m_map_dst_height = 0;
     uint32_t m_advertised_width = 0;
     uint32_t m_advertised_height = 0;
     uint32_t m_negotiated_format = 0;

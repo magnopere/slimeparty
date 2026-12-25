@@ -52,27 +52,47 @@ const char *video_format_name(uint32_t format) {
     }
 }
 
+void compute_scaled_size(uint32_t src_width, uint32_t src_height,
+                         uint32_t dst_width, uint32_t dst_height,
+                         uint32_t *scaled_width, uint32_t *scaled_height) {
+    if ((uint64_t)dst_width * src_height <= (uint64_t)dst_height * src_width) {
+        *scaled_width = dst_width;
+        *scaled_height = (uint32_t)(((uint64_t)src_height * dst_width + src_width / 2) / src_width);
+        if (*scaled_height == 0) {
+            *scaled_height = 1;
+        }
+        *scaled_height = std::min(*scaled_height, dst_height);
+    } else {
+        *scaled_height = dst_height;
+        *scaled_width = (uint32_t)(((uint64_t)src_width * dst_height + src_height / 2) / src_height);
+        if (*scaled_width == 0) {
+            *scaled_width = 1;
+        }
+        *scaled_width = std::min(*scaled_width, dst_width);
+    }
+}
+
 void convert_rgba(const uint8_t *src, uint32_t src_width, uint32_t src_height,
-                  uint8_t *dst, uint32_t dst_width, uint32_t dst_height, uint32_t format) {
+                  uint8_t *dst, uint32_t dst_width, uint32_t dst_height, uint32_t format,
+                  const uint32_t *x_offsets) {
     const size_t src_stride = (size_t)src_width * 4;
     const size_t dst_stride = (size_t)dst_width * 4;
     const bool swap_rb = format == SPA_VIDEO_FORMAT_BGRA || format == SPA_VIDEO_FORMAT_BGRx;
 
     if (src_width == dst_width && src_height == dst_height) {
+        if (!swap_rb) {
+            // Godot's viewport readback is already RGBA8: no work at all.
+            std::memcpy(dst, src, (size_t)src_width * 4 * src_height);
+            return;
+        }
         for (uint32_t y = 0; y < src_height; y++) {
             const uint8_t *s = src + y * src_stride;
             uint8_t *d = dst + y * dst_stride;
-            if (!swap_rb) {
-                std::memcpy(d, s, (size_t)src_width * 4);
-                continue;
-            }
             for (uint32_t x = 0; x < src_width; x++) {
-                d[0] = s[2];
-                d[1] = s[1];
-                d[2] = s[0];
-                d[3] = s[3];
-                s += 4;
-                d += 4;
+                uint32_t v;
+                std::memcpy(&v, s + (size_t)x * 4, 4);
+                v = (v & 0xFF00FF00u) | ((v & 0x000000FFu) << 16) | ((v & 0x00FF0000u) >> 16);
+                std::memcpy(d + (size_t)x * 4, &v, 4);
             }
         }
         return;
@@ -88,21 +108,7 @@ void convert_rgba(const uint8_t *src, uint32_t src_width, uint32_t src_height,
 
     uint32_t scaled_width;
     uint32_t scaled_height;
-    if ((uint64_t)dst_width * src_height <= (uint64_t)dst_height * src_width) {
-        scaled_width = dst_width;
-        scaled_height = (uint32_t)(((uint64_t)src_height * dst_width + src_width / 2) / src_width);
-        if (scaled_height == 0) {
-            scaled_height = 1;
-        }
-        scaled_height = std::min(scaled_height, dst_height);
-    } else {
-        scaled_height = dst_height;
-        scaled_width = (uint32_t)(((uint64_t)src_width * dst_height + src_height / 2) / src_height);
-        if (scaled_width == 0) {
-            scaled_width = 1;
-        }
-        scaled_width = std::min(scaled_width, dst_width);
-    }
+    compute_scaled_size(src_width, src_height, dst_width, dst_height, &scaled_width, &scaled_height);
 
     const uint32_t off_x = (dst_width - scaled_width) / 2;
     const uint32_t off_y = (dst_height - scaled_height) / 2;
@@ -111,49 +117,68 @@ void convert_rgba(const uint8_t *src, uint32_t src_width, uint32_t src_height,
         const uint8_t *s_row = src + (size_t)sy * src_stride;
         uint8_t *d_row = dst + (size_t)(off_y + y) * dst_stride + (size_t)off_x * 4;
         for (uint32_t x = 0; x < scaled_width; x++) {
-            const uint32_t sx = std::min(src_width - 1, (uint32_t)(((uint64_t)x * src_width) / scaled_width));
-            const uint8_t *s = s_row + (size_t)sx * 4;
+            const uint32_t sx_offset = x_offsets != nullptr
+                    ? x_offsets[x]
+                    : std::min(src_width - 1, (uint32_t)(((uint64_t)x * src_width) / scaled_width)) * 4;
+            const uint8_t *s = s_row + sx_offset;
             uint8_t *d = d_row + (size_t)x * 4;
             if (swap_rb) {
-                d[0] = s[2];
-                d[1] = s[1];
-                d[2] = s[0];
-                d[3] = s[3];
+                uint32_t v;
+                std::memcpy(&v, s, 4);
+                v = (v & 0xFF00FF00u) | ((v & 0x000000FFu) << 16) | ((v & 0x00FF0000u) >> 16);
+                std::memcpy(d, &v, 4);
             } else {
-                d[0] = s[0];
-                d[1] = s[1];
-                d[2] = s[2];
-                d[3] = s[3];
+                std::memcpy(d, s, 4);
             }
         }
     }
 }
 
 void build_enum_formats(struct spa_pod_builder *builder, uint32_t width, uint32_t height,
-                        const struct spa_pod *params[2]) {
+                        uint32_t framerate, const struct spa_pod *params[4]) {
     // First offer the current stage size as a fixed format. A flexible consumer
     // (pipewiresrc without caps, for example) picks this and stays at the
     // stage's size. Second, offer a wide range as a fallback: OBS's built-in
     // PipeWire camera source pins the resolution it selected for the source, so
     // forcing only one size turns a resize into "no more input formats".
+    // RGBA is offered before BGRA: Godot's readback is already RGBA8, so when
+    // the consumer accepts it the frame copy needs no per-pixel channel swap.
     struct spa_rectangle size = SPA_RECTANGLE(width, height);
-    struct spa_fraction framerate = SPA_FRACTION(60, 1);
+    struct spa_fraction fps = SPA_FRACTION(framerate, 1);
     params[0] = (const struct spa_pod *)spa_pod_builder_add_object(
+            builder,
+            SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
+            SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
+            SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
+            SPA_FORMAT_VIDEO_format, SPA_POD_Id(SPA_VIDEO_FORMAT_RGBA),
+            SPA_FORMAT_VIDEO_size, SPA_POD_Rectangle(&size),
+            SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(&fps));
+
+    params[1] = (const struct spa_pod *)spa_pod_builder_add_object(
             builder,
             SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
             SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
             SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
             SPA_FORMAT_VIDEO_format, SPA_POD_Id(SPA_VIDEO_FORMAT_BGRA),
             SPA_FORMAT_VIDEO_size, SPA_POD_Rectangle(&size),
-            SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(&framerate));
+            SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(&fps));
 
     struct spa_rectangle preferred = SPA_RECTANGLE(width, height);
     struct spa_rectangle minimum = SPA_RECTANGLE(1, 1);
     struct spa_rectangle maximum = SPA_RECTANGLE(8192, 4320);
-    struct spa_fraction preferred_fps = SPA_FRACTION(60, 1);
+    struct spa_fraction preferred_fps = SPA_FRACTION(framerate, 1);
     struct spa_fraction min_fps = SPA_FRACTION(1, 1);
     struct spa_fraction max_fps = SPA_FRACTION(240, 1);
-    params[1] = (const struct spa_pod *)spa_pod_builder_add_object(
+    params[2] = (const struct spa_pod *)spa_pod_builder_add_object(
+            builder,
+            SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
+            SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
+            SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
+            SPA_FORMAT_VIDEO_format, SPA_POD_Id(SPA_VIDEO_FORMAT_RGBA),
+            SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(&preferred, &minimum, &maximum),
+            SPA_FORMAT_VIDEO_framerate, SPA_POD_CHOICE_RANGE_Fraction(&preferred_fps, &min_fps, &max_fps));
+
+    params[3] = (const struct spa_pod *)spa_pod_builder_add_object(
             builder,
             SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
             SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
@@ -264,11 +289,11 @@ bool PipeWireBackend::start(const StreamConfig &config, const BackendCallbacks &
 
     uint8_t buffer[4096];
     struct spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
-    const struct spa_pod *params[2];
-    const uint32_t n_params = 2;
+    const struct spa_pod *params[4];
+    const uint32_t n_params = 4;
     m_advertised_width = m_config.width;
     m_advertised_height = m_config.height;
-    build_enum_formats(&b, m_advertised_width, m_advertised_height, params);
+    build_enum_formats(&b, m_advertised_width, m_advertised_height, m_config.framerate, params);
     log_advertised_pods(params, n_params);
 
     std::memset(&m_stream_listener, 0, sizeof(m_stream_listener));
@@ -326,6 +351,7 @@ void PipeWireBackend::stop() {
 
     std::lock_guard<std::mutex> lock(m_pending_mutex);
     m_pending_queue.clear();
+    m_free_buffers.clear();
 }
 
 bool PipeWireBackend::resize(uint32_t width, uint32_t height) {
@@ -360,8 +386,8 @@ bool PipeWireBackend::resize(uint32_t width, uint32_t height) {
 
     uint8_t buffer[4096];
     struct spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
-    const struct spa_pod *params[2];
-    build_enum_formats(&b, width, height, params);
+    const struct spa_pod *params[4];
+    build_enum_formats(&b, width, height, m_config.framerate, params);
 
     {
         std::lock_guard<std::mutex> lock(m_pending_mutex);
@@ -373,7 +399,7 @@ bool PipeWireBackend::resize(uint32_t width, uint32_t height) {
     pw_thread_loop_lock(m_loop);
     m_config.width = width;
     m_config.height = height;
-    res = pw_stream_update_params(m_stream, params, 2);
+    res = pw_stream_update_params(m_stream, params, 4);
     if (res >= 0) {
         m_advertised_width = width;
         m_advertised_height = height;
@@ -409,28 +435,80 @@ bool PipeWireBackend::push_frame(const ExportedFrame &frame) {
         return false;
     }
 
+    uint32_t width;
+    uint32_t height;
+    uint32_t format;
     {
         std::lock_guard<std::mutex> lock(m_pending_mutex);
-        const uint32_t width = m_negotiated_width;
-        const uint32_t height = m_negotiated_height;
-        const uint32_t stride = width * 4;
+        width = m_negotiated_width;
+        height = m_negotiated_height;
+        format = m_negotiated_format;
+    }
+    if (width == 0 || height == 0 || frame.width == 0 || frame.height == 0) {
+        return false;
+    }
+    const uint32_t stride = width * 4;
 
+    // Take a recycled frame buffer out of the pool, then convert outside the
+    // lock so the PipeWire process callback is not blocked by CPU work.
+    std::vector<uint8_t> pixels;
+    {
+        std::lock_guard<std::mutex> lock(m_pending_mutex);
+        if (!m_free_buffers.empty()) {
+            pixels = std::move(m_free_buffers.back());
+            m_free_buffers.pop_back();
+        }
+    }
+    pixels.resize((size_t)stride * height);
+
+    const uint32_t *x_offsets = nullptr;
+    if (frame.width != width || frame.height != height) {
+        if (m_map_src_width != frame.width || m_map_src_height != frame.height ||
+            m_map_dst_width != width || m_map_dst_height != height) {
+            uint32_t scaled_width;
+            uint32_t scaled_height;
+            compute_scaled_size(frame.width, frame.height, width, height, &scaled_width, &scaled_height);
+            m_x_offsets.resize(scaled_width);
+            for (uint32_t x = 0; x < scaled_width; x++) {
+                const uint32_t sx = std::min(frame.width - 1, (uint32_t)(((uint64_t)x * frame.width) / scaled_width));
+                m_x_offsets[x] = sx * 4;
+            }
+            m_map_src_width = frame.width;
+            m_map_src_height = frame.height;
+            m_map_dst_width = width;
+            m_map_dst_height = height;
+        }
+        x_offsets = m_x_offsets.data();
+    }
+
+    convert_rgba(data.ptr(), frame.width, frame.height,
+                 pixels.data(), width, height, format, x_offsets);
+
+    {
+        std::lock_guard<std::mutex> lock(m_pending_mutex);
+        // Drop the frame if the stream was renegotiated while converting.
+        if (!m_negotiated.load() || m_negotiated_width != width || m_negotiated_height != height || m_negotiated_format != format) {
+            if (m_free_buffers.size() < kFreeBufferCapacity) {
+                m_free_buffers.push_back(std::move(pixels));
+            }
+            return false;
+        }
+        if (m_pending_queue.size() >= kPendingCapacity) {
+            if (debug_log_enabled()) {
+                UtilityFunctions::print(String("[PipeWireBackend] dropping stale frame ") +
+                                        String::num_uint64(m_pending_queue.front().frame_index));
+            }
+            if (m_free_buffers.size() < kFreeBufferCapacity) {
+                m_free_buffers.push_back(std::move(m_pending_queue.front().pixels));
+            }
+            m_pending_queue.pop_front();
+        }
         PendingFrame pf;
-        pf.pixels.resize((size_t)stride * height);
-        convert_rgba(data.ptr(), frame.width, frame.height,
-                     pf.pixels.data(), width, height, m_negotiated_format);
+        pf.pixels = std::move(pixels);
         pf.width = width;
         pf.height = height;
         pf.stride = stride;
         pf.frame_index = frame.frame_index;
-
-        if (m_pending_queue.size() >= kPendingCapacity) {
-            if (debug_log_enabled()) {
-                UtilityFunctions::print(String("[PipeWireBackend] pending queue full, dropping frame ") +
-                                        String::num_uint64(m_pending_queue.front().frame_index));
-            }
-            m_pending_queue.pop_front();
-        }
         m_pending_queue.push_back(std::move(pf));
     }
 
@@ -506,7 +584,7 @@ void PipeWireBackend::on_stream_param_changed(uint32_t id, const struct spa_pod 
         UtilityFunctions::print(msg);
     }
 
-    if (info.format != SPA_VIDEO_FORMAT_BGRA) {
+    if (info.format != SPA_VIDEO_FORMAT_BGRA && info.format != SPA_VIDEO_FORMAT_RGBA) {
         m_negotiated = false;
         report_error(false, "consumer negotiated an unsupported video format");
         return;
@@ -596,7 +674,7 @@ void PipeWireBackend::on_stream_process() {
         d.chunk->size = 0;
         had_frame = !m_pending_queue.empty();
         if (had_frame) {
-            const PendingFrame &pf = m_pending_queue.front();
+            PendingFrame &pf = m_pending_queue.front();
             frame_bytes = pf.stride * pf.height;
             if (d.maxsize < frame_bytes) {
                 too_small = true;
@@ -605,6 +683,9 @@ void PipeWireBackend::on_stream_process() {
                 d.chunk->offset = 0;
                 d.chunk->size = frame_bytes;
                 d.chunk->stride = (int32_t)pf.stride;
+            }
+            if (m_free_buffers.size() < kFreeBufferCapacity) {
+                m_free_buffers.push_back(std::move(pf.pixels));
             }
             m_pending_queue.pop_front();
         }

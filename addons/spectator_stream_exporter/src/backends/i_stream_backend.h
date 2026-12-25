@@ -12,6 +12,7 @@ struct StreamConfig {
     std::string stream_name;
     uint32_t width = 0;
     uint32_t height = 0;
+    uint32_t framerate = 60;
     int32_t godot_format = 0;
 };
 

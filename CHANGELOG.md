@@ -2,6 +2,12 @@
 
 Version numbers usually increase by 0.1 when a day's changes are pushed to GitHub; quick follow-up batches may use an intermediate number.
 
+## 0.6 — 2026-12-25
+
+- Reduced stream output CPU use: RGBA frames are copied directly, scaling uses a precomputed table, frame buffers are reused, and only the newest pending frame is kept.
+- Control panel value updates no longer rebuild lists and dropdowns on every change.
+- Config saves are debounced by 0.2 seconds and flushed on exit.
+
 ## 0.5 — 2026-12-22
 
 - Added direct Linux stream output over PipeWire: a transparent stage-only source for OBS, with stream settings in the new Output tab.
